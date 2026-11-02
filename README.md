@@ -1,5 +1,6 @@
 # ORBIT — Full-Stack Social Media Platform
 
+
 A full-stack social media and real-time messaging platform built with the MERN stack. ORBIT offers secure authentication, media-rich posts, social interactions, and a responsive chat experience across desktop and mobile devices.
 
 <p align="left">
@@ -15,6 +16,7 @@ A full-stack social media and real-time messaging platform built with the MERN s
 </p>
 
 ---
+
 
 ## 🚀 Live Application
 
@@ -85,6 +87,8 @@ ORBIT/
     ├── server.js
     └── package.json
 ```
+
+more....
 
 *Note: The directory names above are representative. Adjust them to match the actual repository structure.*
 
