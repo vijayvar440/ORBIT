@@ -1,3 +1,4 @@
+
 const express = require("express");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
@@ -15,27 +16,30 @@ const allowedOrigins = [
 ];
 
 const corsOptions = {
-    origin: function (origin, callback) {
-        // Allow requests with no origin (mobile apps, postman, curl)
+    origin: (origin, callback) => {
+        console.log("CORS Request Origin:", origin);
+
         if (!origin || allowedOrigins.includes(origin)) {
-            callback(null, true);
-        } else {
-            // Fail safely without throwing uncaught backend errors
-            callback(null, false);
+            return callback(null, true);
         }
+
+        console.error("Blocked CORS Origin:", origin);
+        return callback(new Error("Origin not allowed by CORS"));
     },
     credentials: true,
-    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"]
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: [
+        "Content-Type",
+        "Authorization",
+        "X-Requested-With"
+    ]
 };
 
-// Global CORS Middleware (Handles regular requests AND Preflight OPTIONS automatically)
 app.use(cors(corsOptions));
 
 app.use(express.json());
 app.use(cookieParser());
 
-// API Routes
 app.use("/api/auth", authRouter);
 app.use("/api/post", postRouter);
 app.use("/api/message", massageRouter);
