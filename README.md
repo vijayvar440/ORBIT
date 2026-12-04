@@ -154,4 +154,4 @@ Full-Stack Web Developer | MERN Stack | React.js | Node.js | Express.js | MongoD
 
 ---
 
-*Built as a full-stack web development project to explore authentication, social interactions, media handling, and real-time communication.*
+*Built as a full-stack 
