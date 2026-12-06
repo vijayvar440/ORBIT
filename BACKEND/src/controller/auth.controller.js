@@ -3,12 +3,47 @@ const userModel = require("../model/user.model");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 
+// Generate JWT
+function generateToken(user) {
+    if (!process.env.JWT_SECRET) {
+        throw new Error("JWT_SECRET is missing in environment variables");
+    }
+
+    return jwt.sign(
+        {
+            id: user._id,
+            role: user.role
+        },
+        process.env.JWT_SECRET,
+        {
+            expiresIn: "7d"
+        }
+    );
+}
+
+// Cookie options
+function getCookieOptions() {
+    const isProduction = process.env.NODE_ENV === "production";
+
+    return {
+        httpOnly: true,
+        secure: isProduction,
+        sameSite: isProduction ? "none" : "lax",
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+        path: "/"
+    };
+}
+
 // REGISTER USER
 async function registerUser(req, res) {
     try {
+        if (!process.env.JWT_SECRET) {
+            throw new Error("JWT_SECRET is missing");
+        }
+
         let { username, email, password } = req.body || {};
 
-        // 1. Required fields validation
+        // Required fields
         if (
             typeof username !== "string" ||
             typeof email !== "string" ||
@@ -19,24 +54,21 @@ async function registerUser(req, res) {
             });
         }
 
-        // 2. Trim and normalize input
         username = username.trim();
         email = email.trim().toLowerCase();
 
-        // 3. Username validation
-        if (!username || username.length < 3 || username.length > 30) {
+        // Username validation
+        if (
+            username.length < 3 ||
+            username.length > 30 ||
+            !/^[a-zA-Z0-9_]+$/.test(username)
+        ) {
             return res.status(400).json({
-                message: "Username must be between 3 and 30 characters."
+                message: "Username must be 3-30 characters and contain only letters, numbers and underscores."
             });
         }
 
-        if (!/^[a-zA-Z0-9_]+$/.test(username)) {
-            return res.status(400).json({
-                message: "Username can contain only letters, numbers and underscores."
-            });
-        }
-
-        // 4. Email validation
+        // Email validation
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
         if (!emailRegex.test(email)) {
@@ -45,34 +77,31 @@ async function registerUser(req, res) {
             });
         }
 
-        // 5. Password validation
-        if (password.length < 8) {
+        // Password validation
+        if (password.length < 8 || password.length > 72) {
             return res.status(400).json({
-                message: "Password must be at least 8 characters long."
+                message: "Password must be between 8 and 72 characters."
             });
         }
 
-        if (password.length > 72) {
-            return res.status(400).json({
-                message: "Password must not exceed 72 characters."
-            });
-        }
-
-        // 6. Check existing user
-        const userExist = await userModel.findOne({
-            $or: [{ email }, { username }]
+        // Check existing user
+        const existingUser = await userModel.findOne({
+            $or: [
+                { email: email },
+                { username: username }
+            ]
         });
 
-        if (userExist) {
+        if (existingUser) {
             return res.status(409).json({
                 message: "Username or email already exists."
             });
         }
 
-        // 7. Hash password
+        // Hash password
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        // Never accept role directly from public registration input
+        // Create user
         const user = await userModel.create({
             username,
             email,
@@ -80,34 +109,15 @@ async function registerUser(req, res) {
             role: "user"
         });
 
-        // 8. Create JWT
-        if (!process.env.JWT_SECRET) {
-            throw new Error("JWT_SECRET is not configured.");
-        }
+        // Generate token
+        const token = generateToken(user);
 
-        const token = jwt.sign(
-            {
-                id: user._id,
-                role: user.role
-            },
-            process.env.JWT_SECRET,
-            {
-                expiresIn: "7d"
-            }
-        );
-
-        // 9. Set authentication cookie
-        res.cookie("token", token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite:
-                process.env.NODE_ENV === "production" ? "none" : "lax",
-            maxAge: 7 * 24 * 60 * 60 * 1000,
-            path: "/"
-        });
+        // Set cookie
+        res.cookie("token", token, getCookieOptions());
 
         return res.status(201).json({
             message: "User registered successfully.",
+            token,
             user: {
                 id: user._id,
                 username: user.username,
@@ -115,8 +125,15 @@ async function registerUser(req, res) {
                 role: user.role
             }
         });
+
     } catch (err) {
-        console.error("Register Error:", err);
+        console.error("REGISTER ERROR:", err);
+
+        if (err.code === 11000) {
+            return res.status(409).json({
+                message: "Username or email already exists."
+            });
+        }
 
         return res.status(500).json({
             message: "Registration failed. Please try again."
@@ -141,6 +158,7 @@ async function logingUser(req, res) {
         }
 
         const normalizedEmail = email.trim().toLowerCase();
+
         const user = await userModel.findOne({
             email: normalizedEmail
         });
@@ -151,7 +169,10 @@ async function logingUser(req, res) {
             });
         }
 
-        const isMatch = await bcrypt.compare(password, user.password);
+        const isMatch = await bcrypt.compare(
+            password,
+            user.password
+        );
 
         if (!isMatch) {
             return res.status(401).json({
@@ -159,29 +180,9 @@ async function logingUser(req, res) {
             });
         }
 
-        if (!process.env.JWT_SECRET) {
-            throw new Error("JWT_SECRET is not configured.");
-        }
+        const token = generateToken(user);
 
-        const token = jwt.sign(
-            {
-                id: user._id,
-                role: user.role
-            },
-            process.env.JWT_SECRET,
-            {
-                expiresIn: "7d"
-            }
-        );
-
-        res.cookie("token", token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite:
-                process.env.NODE_ENV === "production" ? "none" : "lax",
-            maxAge: 7 * 24 * 60 * 60 * 1000,
-            path: "/"
-        });
+        res.cookie("token", token, getCookieOptions());
 
         return res.status(200).json({
             message: "User login successful.",
@@ -193,8 +194,9 @@ async function logingUser(req, res) {
                 role: user.role
             }
         });
+
     } catch (err) {
-        console.error("Login Error:", err);
+        console.error("LOGIN ERROR:", err);
 
         return res.status(500).json({
             message: "Login failed. Please try again."
@@ -205,19 +207,14 @@ async function logingUser(req, res) {
 // LOGOUT USER
 async function logOutUser(req, res) {
     try {
-        res.clearCookie("token", {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite:
-                process.env.NODE_ENV === "production" ? "none" : "lax",
-            path: "/"
-        });
+        res.clearCookie("token", getCookieOptions());
 
         return res.status(200).json({
             message: "User logout successful."
         });
+
     } catch (err) {
-        console.error("Logout Error:", err);
+        console.error("LOGOUT ERROR:", err);
 
         return res.status(500).json({
             message: "Logout failed."
