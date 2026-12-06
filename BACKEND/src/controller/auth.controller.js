@@ -6,7 +6,7 @@ const bcrypt = require("bcryptjs");
 // Generate JWT
 function generateToken(user) {
     if (!process.env.JWT_SECRET) {
-        throw new Error("JWT_SECRET is missing in environment variables");
+        throw new Error("JWT_SECRET is missing");
     }
 
     return jwt.sign(
@@ -23,12 +23,12 @@ function generateToken(user) {
 
 // Cookie options
 function getCookieOptions() {
-    const isProduction = process.env.NODE_ENV === "production";
+    const production = process.env.NODE_ENV === "production";
 
     return {
         httpOnly: true,
-        secure: isProduction,
-        sameSite: isProduction ? "none" : "lax",
+        secure: production,
+        sameSite: production ? "none" : "lax",
         maxAge: 7 * 24 * 60 * 60 * 1000,
         path: "/"
     };
@@ -37,13 +37,13 @@ function getCookieOptions() {
 // REGISTER USER
 async function registerUser(req, res) {
     try {
+        let { username, email, password } = req.body || {};
+
         if (!process.env.JWT_SECRET) {
             throw new Error("JWT_SECRET is missing");
         }
 
-        let { username, email, password } = req.body || {};
-
-        // Required fields
+        // Validate fields
         if (
             typeof username !== "string" ||
             typeof email !== "string" ||
@@ -84,17 +84,29 @@ async function registerUser(req, res) {
             });
         }
 
-        // Check existing user
-        const existingUser = await userModel.findOne({
-            $or: [
-                { email: email },
-                { username: username }
-            ]
-        });
+        // Check email
+        const emailExists = await userModel.findOne({
+            email
+        }).lean();
 
-        if (existingUser) {
+        if (emailExists) {
+            console.log("EMAIL ALREADY EXISTS:", email);
+
             return res.status(409).json({
-                message: "Username or email already exists."
+                message: "This email is already registered."
+            });
+        }
+
+        // Check username
+        const usernameExists = await userModel.findOne({
+            username
+        }).lean();
+
+        if (usernameExists) {
+            console.log("USERNAME ALREADY EXISTS:", username);
+
+            return res.status(409).json({
+                message: "This username is already taken."
             });
         }
 
@@ -115,6 +127,12 @@ async function registerUser(req, res) {
         // Set cookie
         res.cookie("token", token, getCookieOptions());
 
+        console.log("NEW USER REGISTERED:", {
+            username: user.username,
+            email: user.email,
+            id: user._id
+        });
+
         return res.status(201).json({
             message: "User registered successfully.",
             token,
@@ -130,8 +148,12 @@ async function registerUser(req, res) {
         console.error("REGISTER ERROR:", err);
 
         if (err.code === 11000) {
+            const field = Object.keys(err.keyPattern || {})[0];
+
             return res.status(409).json({
-                message: "Username or email already exists."
+                message: field === "email"
+                    ? "This email is already registered."
+                    : "This username is already taken."
             });
         }
 

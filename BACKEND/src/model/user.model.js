@@ -39,19 +39,15 @@ const userSchema = new mongoose.Schema(
             default: ""
         },
 
-        followers: [
-            {
-                type: mongoose.Schema.Types.ObjectId,
-                ref: "User"
-            }
-        ],
+        followers: [{
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User"
+        }],
 
-        following: [
-            {
-                type: mongoose.Schema.Types.ObjectId,
-                ref: "User"
-            }
-        ],
+        following: [{
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User"
+        }],
 
         lastSeen: {
             type: Date,
@@ -78,7 +74,7 @@ const userSchema = new mongoose.Schema(
     }
 );
 
-// Prevent duplicate email and username
+// Unique indexes
 userSchema.index({ email: 1 }, { unique: true });
 userSchema.index({ username: 1 }, { unique: true });
 
