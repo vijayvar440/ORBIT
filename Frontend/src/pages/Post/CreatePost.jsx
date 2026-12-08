@@ -1,7 +1,8 @@
+
 import { useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
-import "./CreatPost.css"; // Ensure filename matches your project
+import "./CreatPost.css";
 
 function CreatePost() {
     const navigate = useNavigate();
@@ -13,31 +14,43 @@ function CreatePost() {
     const [preview, setPreview] = useState(null);
     const [loading, setLoading] = useState(false);
 
-    // Media select karne par preview handle karne ke liye
     const handleMediaChange = (e) => {
-        const file = e.target.files[0];
-        if (file) {
-            setMedia(file);
-            setPreview(URL.createObjectURL(file));
-        }
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        if (preview) URL.revokeObjectURL(preview);
+
+        setMedia(file);
+        setPreview(URL.createObjectURL(file));
+    };
+
+    const removeMedia = () => {
+        if (preview) URL.revokeObjectURL(preview);
+
+        setMedia(null);
+        setPreview(null);
+
+        const input = document.getElementById("post-media");
+        if (input) input.value = "";
     };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (!title && !description && !media) {
-            alert("Please add title, description, or media to create a post.");
+        if (!title.trim() && !description.trim() && !media) {
+            alert("Please add title, description, or media.");
             return;
         }
 
         setLoading(true);
-        const formData = new FormData();
 
+        const formData = new FormData();
         formData.append("title", title);
         formData.append("description", description);
         formData.append("mediaType", mediaType);
+
         if (media) {
-            formData.append("media", media); // 'media' matches Backend Multer field
+            formData.append("media", media);
         }
 
         try {
@@ -55,7 +68,6 @@ function CreatePost() {
             console.log("Post Response:", response.data);
             alert("Post Created Successfully ✅");
             navigate("/");
-
         } catch (err) {
             console.error("Upload error:", err.response?.data || err.message);
             alert(err.response?.data?.message || "Failed to create post ❌");
@@ -65,77 +77,127 @@ function CreatePost() {
     };
 
     return (
-        <div className="create-post-container">
-            <div className="create-post-card">
-                <h1>Create Post</h1>
+        <main className="create-post-container">
+            <section className="create-post-card">
+
+                <div className="create-post-heading">
+                    <div className="create-post-icon">✦</div>
+                    <div>
+                        <h1>Create a post</h1>
+                        <p>Share your moments with the Orbit community.</p>
+                    </div>
+                </div>
 
                 <form className="create-post-form" onSubmit={handleSubmit}>
-                    <input
-                        type="text"
-                        placeholder="Enter Title"
-                        value={title}
-                        onChange={(e) => setTitle(e.target.value)}
-                    />
 
-                    <textarea
-                        placeholder="Enter Description"
-                        value={description}
-                        onChange={(e) => setDescription(e.target.value)}
-                    />
+                    <div className="form-group">
+                        <label htmlFor="post-title">Post title</label>
+                        <input
+                            id="post-title"
+                            type="text"
+                            placeholder="Give your post a title"
+                            value={title}
+                            onChange={(e) => setTitle(e.target.value)}
+                        />
+                    </div>
 
-                    <label>Select Media Type</label>
+                    <div className="form-group">
+                        <label htmlFor="post-description">Description</label>
+                        <textarea
+                            id="post-description"
+                            placeholder="What's on your mind? Share your story..."
+                            value={description}
+                            onChange={(e) => setDescription(e.target.value)}
+                        />
+                    </div>
 
-                    <select
-                        value={mediaType}
-                        onChange={(e) => {
-                            setMediaType(e.target.value);
-                            setMedia(null);
-                            setPreview(null);
-                        }}
-                    >
-                        <option value="image">Image</option>
-                        <option value="video">Video</option>
-                        <option value="audio">Audio</option>
-                    </select>
+                    <div className="form-group">
+                        <label htmlFor="media-type">Media type</label>
+                        <select
+                            id="media-type"
+                            value={mediaType}
+                            onChange={(e) => {
+                                removeMedia();
+                                setMediaType(e.target.value);
+                            }}
+                        >
+                            <option value="image">Image</option>
+                            <option value="video">Video</option>
+                            <option value="audio">Audio</option>
+                        </select>
+                    </div>
 
-                    <input
-                        className="file-input"
-                        type="file"
-                        accept={
-                            mediaType === "image"
-                                ? "image/*"
-                                : mediaType === "video"
-                                ? "video/*"
-                                : "audio/*"
-                        }
-                        onChange={handleMediaChange}
-                    />
+                    <div className="form-group">
+                        <label>Attach media</label>
 
-                    {/* Preview Selected File */}
+                        <label htmlFor="post-media" className="upload-box">
+                            <span className="upload-icon">↑</span>
+
+                            <span className="upload-content">
+                                <strong>
+                                    {media ? "Change media" : "Click to upload media"}
+                                </strong>
+                                <small>
+                                    {media
+                                        ? media.name
+                                        : `Choose an ${mediaType} from your device`}
+                                </small>
+                            </span>
+                        </label>
+
+                        <input
+                            id="post-media"
+                            className="hidden-file-input"
+                            type="file"
+                            accept={
+                                mediaType === "image"
+                                    ? "image/*"
+                                    : mediaType === "video"
+                                    ? "video/*"
+                                    : "audio/*"
+                            }
+                            onChange={handleMediaChange}
+                        />
+                    </div>
+
                     {preview && (
-                        <div className="media-preview my-3">
+                        <div className="media-preview">
+                            <div className="preview-header">
+                                <span>Media preview</span>
+                                <button type="button" onClick={removeMedia}>
+                                    Remove
+                                </button>
+                            </div>
+
                             {mediaType === "image" && (
-                                <img src={preview} alt="Preview" style={{ maxWidth: "100%", maxHeight: "200px", borderRadius: "8px" }} />
+                                <img src={preview} alt="Selected media preview" />
                             )}
+
                             {mediaType === "video" && (
-                                <video src={preview} controls style={{ maxWidth: "100%", maxHeight: "200px", borderRadius: "8px" }} />
+                                <video src={preview} controls />
                             )}
+
                             {mediaType === "audio" && (
-                                <audio src={preview} controls style={{ width: "100%" }} />
+                                <audio src={preview} controls />
                             )}
                         </div>
                     )}
 
                     <button
-                        className="create-post-btn"
                         type="submit"
+                        className="create-post-btn"
                         disabled={loading}
                     >
-                        {loading ? "Uploading..." : "Create Post"}
+                        {loading ? "Publishing..." : "Publish Post →"}
                     </button>
+
+                    <p className="form-footer">
+                        Your post will be shared with the Orbit community.
+                    </p>
+
                 </form>
-            </div>
-        </div>
+            </section>
+        </main>
     );
 }
 
