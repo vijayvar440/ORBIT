@@ -1,10 +1,23 @@
+
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import {
+    Heart,
+    MessageCircle,
+    MoreHorizontal,
+    Pencil,
+    Trash2,
+    Send,
+    Users,
+    Plus,
+    Sparkles
+} from "lucide-react";
 import "./Home.css";
 
-function Home() {
+const API = "https://orbit-backend-94nx.onrender.com";
 
+function Home() {
     const [posts, setPosts] = useState([]);
     const [comments, setComments] = useState({});
     const [showMore, setShowMore] = useState({});
@@ -14,143 +27,102 @@ function Home() {
     const [hasFollowedFirstUser, setHasFollowedFirstUser] = useState(false);
     const [hasCreatedFirstPost, setHasCreatedFirstPost] = useState(false);
     const [loadingPosts, setLoadingPosts] = useState(true);
-    
+    const [openMenuPostId, setOpenMenuPostId] = useState(null);
 
     const navigate = useNavigate();
-
     const userId = localStorage.getItem("userId");
 
-const fetchPosts = async () => {
-    try {
-        const response = await axios.get(
-            "https://orbit-backend-94nx.onrender.com/api/post/all-posts",
-            {
-                headers: {
-                    Authorization: `Bearer ${localStorage.getItem("token")}`,
-                },
-            }
-        );
+    const authConfig = {
+        headers: {
+            Authorization: `Bearer ${localStorage.getItem("token")}`
+        }
+    };
 
-        setPosts(response.data.posts || []);
-        setFollowing(response.data.following || []);
+    const fetchPosts = async () => {
+        try {
+            const response = await axios.get(
+                `${API}/api/post/all-posts`,
+                authConfig
+            );
 
-        setLoggedUserId(
-            response.data.loggedUserId || ""
-        );
+            setPosts(response.data.posts || []);
+            setFollowing(response.data.following || []);
+            setLoggedUserId(response.data.loggedUserId || "");
+            setHasFollowedFirstUser(
+                response.data.hasFollowedFirstUser || false
+            );
+            setHasCreatedFirstPost(
+                response.data.hasCreatedFirstPost || false
+            );
+        } catch (err) {
+            console.log(
+                "Fetch Posts Error:",
+                err.response?.data || err.message
+            );
+        } finally {
+            setLoadingPosts(false);
+        }
+    };
 
-        setHasFollowedFirstUser(
-            response.data.hasFollowedFirstUser || false
-        );
+    useEffect(() => {
+        fetchPosts();
+    }, []);
 
-        setHasCreatedFirstPost(
-            response.data.hasCreatedFirstPost || false
-        );
+    const getMediaUrl = (media) => {
+        if (!media) return "";
+        if (media.startsWith("http")) return media;
+        return `${API}${media.startsWith("/") ? "" : "/"}${media}`;
+    };
 
-    } catch (err) {
-        console.log(
-            err.response?.data || err.message
-        );
-    } finally {
-        setLoadingPosts(false);
-    }
-};
-
-
-useEffect(() => {
-    fetchPosts();
-}, []);
-
-    
     const handleLike = async (postId) => {
-
         try {
-
             await axios.put(
-
-                `https://orbit-backend-94nx.onrender.com/api/post/like/${postId}`,
-
+                `${API}/api/post/like/${postId}`,
                 {},
-
-                {
-                    headers: {
-                        Authorization:
-                            `Bearer ${localStorage.getItem("token")}`,
-                    },
-                }
-
+                authConfig
             );
-
             fetchPosts();
-
         } catch (err) {
-
             console.log(
+                "Like Error:",
                 err.response?.data || err.message
             );
-
         }
-
     };
 
-
-   
     const handleDelete = async (postId) => {
+        const confirmed = window.confirm(
+            "Are you sure you want to delete this post?"
+        );
+
+        if (!confirmed) return;
 
         try {
-
             await axios.delete(
-
-                `https://orbit-backend-94nx.onrender.com/api/post/delete/${postId}`,
-
-                {
-                    headers: {
-                        Authorization:
-                            `Bearer ${localStorage.getItem("token")}`,
-                    },
-                }
-
+                `${API}/api/post/delete/${postId}`,
+                authConfig
             );
 
-            alert("Post Deleted Successfully");
-
+            setOpenMenuPostId(null);
             fetchPosts();
-
         } catch (err) {
-
             console.log(
+                "Delete Error:",
                 err.response?.data || err.message
             );
-
         }
-
     };
-
 
     const handleComment = async (postId) => {
-
         const text = comments[postId];
 
-        if (!text?.trim()) {
-            return;
-        }
+        if (!text?.trim()) return;
 
         try {
-
             await axios.post(
-
-                `https://orbit-backend-94nx.onrender.com/api/post/comment/${postId}`,
-
-                {
-                    text
-                },
-
-                {
-                    headers: {
-                        Authorization:
-                            `Bearer ${localStorage.getItem("token")}`,
-                    },
-                }
-
+                `${API}/api/post/comment/${postId}`,
+                { text: text.trim() },
+                authConfig
             );
 
             setComments((prev) => ({
@@ -159,519 +131,401 @@ useEffect(() => {
             }));
 
             fetchPosts();
-
         } catch (err) {
-
             console.log(
+                "Comment Error:",
                 err.response?.data || err.message
             );
-
         }
-
     };
 
-
-    
     const handleFollow = async (targetUserId) => {
-
         try {
-
             setLoadingUser(targetUserId);
 
             await axios.put(
-
-                `https://orbit-backend-94nx.onrender.com/api/post/follow/${targetUserId}`,
-
+                `${API}/api/post/follow/${targetUserId}`,
                 {},
-
-                {
-                    headers: {
-                        Authorization:
-                            `Bearer ${localStorage.getItem("token")}`,
-                    },
-                }
-
+                authConfig
             );
 
             await fetchPosts();
-
         } catch (err) {
-
             console.log(
+                "Follow Error:",
                 err.response?.data || err.message
             );
-
         } finally {
-
             setLoadingUser("");
-
         }
-
     };
 
+    const handleShare = async (post) => {
+        const postUrl = `${window.location.origin}/post/${post._id}`;
 
- 
+        try {
+            if (navigator.share) {
+                await navigator.share({
+                    title: post.title || "ORBIT Post",
+                    text: post.description || "Check out this post on ORBIT",
+                    url: postUrl
+                });
+            } else {
+                await navigator.clipboard.writeText(postUrl);
+                alert("Post link copied!");
+            }
+        } catch (err) {
+            if (err.name !== "AbortError") {
+                console.log("Share Error:", err);
+            }
+        }
+    };
 
+    const hasOwnPost = posts.some(
+        (post) =>
+            String(post.uploadedBy?._id) ===
+            String(loggedUserId || userId)
+    );
 
-const hasOwnPost = posts.some(
-    (post) =>
-        String(post.uploadedBy?._id) ===
-        String(loggedUserId || userId)
-);
-
-const showWelcomeCard =
-    !hasFollowedFirstUser &&
-    !hasCreatedFirstPost &&
-    following.length === 0 &&
-    !hasOwnPost;
+    const showWelcomeCard =
+        !hasFollowedFirstUser &&
+        !hasCreatedFirstPost &&
+        following.length === 0 &&
+        !hasOwnPost;
 
     return (
-
-        <div className="home-container">
-
+        <main className="home-container">
             <div className="feed">
 
-
-
-                {!loadingPosts && showWelcomeCard && (
-
-                    <div className="welcome-card">
-
+                {showWelcomeCard && !loadingPosts && (
+                    <section className="welcome-card">
                         <div className="welcome-icon">
-                            🚀
+                            <Sparkles size={25} />
                         </div>
 
-                        <h1>
-                            Welcome to ORBIT! 👋
-                        </h1>
-
+                        <h1>Welcome to ORBIT</h1>
                         <p>
-                            Your account is ready.
-                            Start connecting with people
-                            and sharing your world.
+                            Your space to connect, share moments
+                            and discover people.
                         </p>
 
                         <div className="welcome-actions">
-
                             <button
-                                onClick={() =>
-                                    navigate("/create-post")
-                                }
+                                onClick={() => navigate("/create-post")}
                             >
-                                ➕ Create Your First Post
+                                <Plus size={17} />
+                                Create your first post
                             </button>
 
-
                             <button
-                                onClick={() =>
-                                    navigate("/users")
-                                }
+                                onClick={() => navigate("/users")}
                             >
-                                👥 Discover People
+                                <Users size={17} />
+                                Discover people
                             </button>
-
                         </div>
-
-                    </div>
-
+                    </section>
                 )}
 
+                {loadingPosts && (
+                    <div className="feed-status">
+                        <div className="feed-loader" />
+                        <p>Loading your feed...</p>
+                    </div>
+                )}
 
-          
+                {!loadingPosts && posts.length === 0 && !showWelcomeCard && (
+                    <div className="feed-status empty-feed">
+                        <Sparkles size={30} />
+                        <h3>Your feed is quiet</h3>
+                        <p>Follow people or create a post to get started.</p>
+                        <button onClick={() => navigate("/create-post")}>
+                            <Plus size={17} />
+                            Create post
+                        </button>
+                    </div>
+                )}
 
-                {posts.map((post) => (
+                {posts.map((post) => {
+                    const isOwnPost =
+                        String(post.uploadedBy?._id) ===
+                        String(loggedUserId || userId);
 
-                    <div
-                        key={post._id}
-                        className="post"
-                    >
+                    const isFollowing = following.some(
+                        (id) =>
+                            String(id) ===
+                            String(post.uploadedBy?._id)
+                    );
 
+                    return (
+                        <article className="post" key={post._id}>
 
-                    
+                            {/* POST HEADER */}
+                            <div className="post-header">
+                                <div
+                                    className="user"
+                                    onClick={() =>
+                                        navigate(`/user/${post.uploadedBy?._id}`)
+                                    }
+                                >
+                                    {post.uploadedBy?.profileImage ? (
+                                        <img
+                                            src={post.uploadedBy.profileImage}
+                                            alt="Profile"
+                                            className="profile"
+                                        />
+                                    ) : (
+                                        <div className="profile profile-fallback">
+                                            {post.uploadedBy?.username
+                                                ?.charAt(0)
+                                                .toUpperCase() || "U"}
+                                        </div>
+                                    )}
 
-                        <div className="post-header">
-
-                            <div
-                                className="user"
-                                onClick={() =>
-                                    navigate(
-                                        `/user/${post.uploadedBy?._id}`
-                                    )
-                                }
-                            >
-
-                                {post.uploadedBy?.profileImage ? (
-
-                                    <img
-                                        src={
-                                            post.uploadedBy.profileImage
-                                        }
-                                        alt="profile"
-                                        className="profile"
-                                    />
-
-                                ) : (
-
-                                    <div className="profile">
-
-                                        {post.uploadedBy?.username
-                                            ?.charAt(0)
-                                            .toUpperCase()}
-
+                                    <div className="user-details">
+                                        <h3>
+                                            {post.uploadedBy?.username || "ORBIT User"}
+                                        </h3>
+                                        <span>
+                                            {new Date(post.createdAt).toLocaleDateString(
+                                                "en-IN",
+                                                {
+                                                    day: "numeric",
+                                                    month: "short",
+                                                    year: "numeric"
+                                                }
+                                            )}
+                                        </span>
                                     </div>
-
-                                )}
-
-
-                                <div>
-
-                                    <h3>
-                                        {
-                                            post.uploadedBy
-                                                ?.username
-                                        }
-                                    </h3>
-
-                                    <span>
-                                        {new Date(
-                                            post.createdAt
-                                        ).toLocaleDateString()}
-                                    </span>
-
                                 </div>
 
+                                <div className="post-header-right">
+                                    {!isOwnPost && (
+                                        <button
+                                            className={`follow-btn ${
+                                                isFollowing ? "following-btn" : ""
+                                            }`}
+                                            disabled={
+                                                loadingUser === post.uploadedBy?._id
+                                            }
+                                            onClick={() =>
+                                                handleFollow(post.uploadedBy?._id)
+                                            }
+                                        >
+                                            {loadingUser === post.uploadedBy?._id
+                                                ? "..."
+                                                : isFollowing
+                                                ? "Following"
+                                                : "Follow"}
+                                        </button>
+                                    )}
+
+                                    {isOwnPost && (
+                                        <div className="post-menu-wrapper">
+                                            <button
+                                                className="more-btn"
+                                                aria-label="Post options"
+                                                onClick={() =>
+                                                    setOpenMenuPostId(
+                                                        openMenuPostId === post._id
+                                                            ? null
+                                                            : post._id
+                                                    )
+                                                }
+                                            >
+                                                <MoreHorizontal size={21} />
+                                            </button>
+
+                                            {openMenuPostId === post._id && (
+                                                <div className="post-menu">
+                                                    <button
+                                                        onClick={() => {
+                                                            setOpenMenuPostId(null);
+                                                            navigate(
+                                                                `/edit-post/${post._id}`
+                                                            );
+                                                        }}
+                                                    >
+                                                        <Pencil size={15} />
+                                                        Edit post
+                                                    </button>
+
+                                                    <button
+                                                        className="delete-menu-item"
+                                                        onClick={() =>
+                                                            handleDelete(post._id)
+                                                        }
+                                                    >
+                                                        <Trash2 size={15} />
+                                                        Delete post
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
                             </div>
 
-
-
-                            {String(
-                                post.uploadedBy?._id
-                            ) !== String(loggedUserId) && (
-
-                                <button
-
-                                    className={
-                                        following.some(
-                                            (id) =>
-                                                String(id) ===
-                                                String(
-                                                    post.uploadedBy?._id
-                                                )
-                                        )
-                                            ? "follow-btn following-btn"
-                                            : "follow-btn"
-                                    }
-
-
-                                    disabled={
-                                        loadingUser ===
-                                        post.uploadedBy?._id
-                                    }
-
-
-                                    onClick={(e) => {
-
-                                        e.stopPropagation();
-
-                                        handleFollow(
-                                            post.uploadedBy?._id
-                                        );
-
-                                    }}
-
-                                >
-
-                                    {
-                                        loadingUser ===
-                                        post.uploadedBy?._id
-
-                                            ? "Loading..."
-
-                                            : following.some(
-                                                (id) =>
-                                                    String(id) ===
-                                                    String(
-                                                        post.uploadedBy?._id
-                                                    )
-                                            )
-
-                                                ? "Following"
-
-                                                : "Follow"
-                                    }
-
-                                </button>
-
+                            {/* POST TEXT */}
+                            {post.title && (
+                                <h2 className="post-title">{post.title}</h2>
                             )}
 
-                        </div>
-
-
-                   
-
-                        <h2>
-                            {post.title}
-                        </h2>
-
-
-                    
-
-                        <p>
-                            {post.description}
-                        </p>
-
-
-                  
-
-                        {post.mediaType === "image" && (
-    <img
-        src={
-            post.media?.startsWith("http")
-                ? post.media
-                : `https://orbit-backend-94nx.onrender.com${post.media?.startsWith('/') ? '' : '/'}${post.media}`
-        }
-        alt={post.title || "Post media"}
-        className="post-image"
-        onError={(e) => {
-            // Agar image loading fail ho jaye toh hide kar dega
-            e.target.style.display = 'none';
-        }}
-        onDoubleClick={(e) => {
-            e.stopPropagation();
-            handleLike(post._id);
-        }}
-    />
-)}
-
-
-                    
-
-                        {post.mediaType === "video" && (
-
-                            <video
-                                controls
-                                className="media"
-
-                                onDoubleClick={(e) => {
-
-                                    e.stopPropagation();
-
-                                    handleLike(post._id);
-
-                                }}
-                            >
-
-                                <source
-                                    src={post.media}
-                                    type="video/mp4"
-                                />
-
-                            </video>
-
-                        )}
-
-
-        
-
-                        {post.mediaType === "audio" && (
-
-                            <audio
-                                controls
-                                className="audio"
-                            >
-
-                                <source
-                                    src={post.media}
-                                    type="audio/mpeg"
-                                />
-
-                            </audio>
-
-                        )}
-
-
-                      
-
-                        <div className="actions">
-
-                            <button
-                                onClick={(e) => {
-
-                                    e.stopPropagation();
-
-                                    handleLike(post._id);
-
-                                }}
-                            >
-                                ❤️ {post.likes?.length || 0}
-                            </button>
-
-
-                            <button
-                                onClick={() =>
-                                    navigate(
-                                        `/post/${post._id}`
-                                    )
-                                }
-                            >
-                                💬 {post.comments?.length || 0}
-                            </button>
-
-
-                            {/* EDIT + DELETE */}
-
-                            {String(
-                                post.uploadedBy?._id
-                            ) === String(userId) && (
-
-                                <>
-
-                                    <button
-                                        onClick={(e) => {
-
-                                            e.stopPropagation();
-
-                                            navigate(
-                                                `/edit-post/${post._id}`
-                                            );
-
-                                        }}
-                                    >
-                                        ✏️ Edit
-                                    </button>
-
-
-                                    <button
-                                        onClick={(e) => {
-
-                                            e.stopPropagation();
-
-                                            handleDelete(
-                                                post._id
-                                            );
-
-                                        }}
-                                    >
-                                        🗑 Delete
-                                    </button>
-
-                                </>
-
+                            {post.description && (
+                                <p className="post-description">
+                                    {post.description}
+                                </p>
                             )}
 
-                        </div>
+                            {/* POST IMAGE */}
+                            {post.mediaType === "image" && post.media && (
+                                <div className="post-media-wrapper">
+                                    <img
+                                        src={getMediaUrl(post.media)}
+                                        alt={post.title || "Post media"}
+                                        className="post-image"
+                                        onError={(e) => {
+                                            e.currentTarget.style.display = "none";
+                                        }}
+                                        onDoubleClick={() => handleLike(post._id)}
+                                    />
+                                </div>
+                            )}
 
+                            {/* POST VIDEO */}
+                            {post.mediaType === "video" && post.media && (
+                                <div className="post-media-wrapper">
+                                    <video
+                                        controls
+                                        className="post-video"
+                                        onDoubleClick={() => handleLike(post._id)}
+                                    >
+                                        <source
+                                            src={getMediaUrl(post.media)}
+                                            type="video/mp4"
+                                        />
+                                        Your browser does not support video.
+                                    </video>
+                                </div>
+                            )}
 
-                      
+                            {/* POST AUDIO */}
+                            {post.mediaType === "audio" && post.media && (
+                                <div className="post-audio-wrapper">
+                                    <audio controls className="post-audio">
+                                        <source
+                                            src={getMediaUrl(post.media)}
+                                            type="audio/mpeg"
+                                        />
+                                    </audio>
+                                </div>
+                            )}
 
-                        <div className="comments">
+                            {/* POST ACTIONS */}
+                            <div className="post-actions">
+                                <div className="post-action-group">
+                                    <button
+                                        className="post-action like-action"
+                                        onClick={() => handleLike(post._id)}
+                                    >
+                                        <Heart size={19} />
+                                        <span>{post.likes?.length || 0}</span>
+                                    </button>
 
-                            {(showMore[post._id]
-                                ? post.comments
-                                : post.comments?.slice(0, 1)
-                            )?.map((c, index) => (
+                                    <button
+                                        className="post-action"
+                                        onClick={() =>
+                                            navigate(`/post/${post._id}`)
+                                        }
+                                    >
+                                        <MessageCircle size={19} />
+                                        <span>{post.comments?.length || 0}</span>
+                                    </button>
 
-                                <div
-                                    key={index}
-                                    className="comment-box"
-                                >
-                                    {c.text}
+                                    <button
+                                        className="post-action share-action"
+                                        onClick={() => handleShare(post)}
+                                    >
+                                        <Send size={18} />
+                                        <span>Share</span>
+                                    </button>
                                 </div>
 
-                            ))}
-
-
-                            {post.comments?.length > 1 && (
-
                                 <button
-                                    className="show-more-btn"
-
-                                    onClick={(e) => {
-
-                                        e.stopPropagation();
-
-                                        setShowMore((prev) => ({
-
-                                            ...prev,
-
-                                            [post._id]:
-                                                !prev[post._id],
-
-                                        }));
-
-                                    }}
+                                    className="view-post-btn"
+                                    onClick={() => navigate(`/post/${post._id}`)}
                                 >
-
-                                    {showMore[post._id]
-                                        ? "Show Less"
-                                        : "Show More"}
-
+                                    View post
                                 </button>
+                            </div>
 
+                            {/* COMMENTS */}
+                            {post.comments?.length > 0 && (
+                                <div className="comments">
+                                    {(showMore[post._id]
+                                        ? post.comments
+                                        : post.comments.slice(0, 1)
+                                    ).map((comment, index) => (
+                                        <div
+                                            key={comment._id || index}
+                                            className="comment-box"
+                                        >
+                                            {comment.text}
+                                        </div>
+                                    ))}
+
+                                    {post.comments.length > 1 && (
+                                        <button
+                                            className="show-more-btn"
+                                            onClick={() =>
+                                                setShowMore((prev) => ({
+                                                    ...prev,
+                                                    [post._id]: !prev[post._id]
+                                                }))
+                                            }
+                                        >
+                                            {showMore[post._id]
+                                                ? "Show less"
+                                                : `View all ${post.comments.length} comments`}
+                                        </button>
+                                    )}
+                                </div>
                             )}
 
-                        </div>
-
-
-                      
-
-                        <div className="comment-input-area">
-
-                            <input
-                                type="text"
-                                placeholder="Write a comment..."
-
-                                value={
-                                    comments[post._id] || ""
-                                }
-
-                                onClick={(e) =>
-                                    e.stopPropagation()
-                                }
-
-                                onChange={(e) =>
-                                    setComments((prev) => ({
-
-                                        ...prev,
-
-                                        [post._id]:
-                                            e.target.value,
-
-                                    }))
-                                }
-
-                            />
-
-
-                            <button
-                                onClick={(e) => {
-
-                                    e.stopPropagation();
-
-                                    handleComment(
-                                        post._id
-                                    );
-
+                            {/* COMMENT INPUT */}
+                            <form
+                                className="comment-input-area"
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    handleComment(post._id);
                                 }}
                             >
-                                Post
-                            </button>
+                                <input
+                                    type="text"
+                                    placeholder="Write a comment..."
+                                    value={comments[post._id] || ""}
+                                    onChange={(e) =>
+                                        setComments((prev) => ({
+                                            ...prev,
+                                            [post._id]: e.target.value
+                                        }))
+                                    }
+                                />
 
-                        </div>
-
-
-                        <hr />
-
-                    </div>
-
-                ))}
-
+                                <button
+                                    type="submit"
+                                    disabled={!comments[post._id]?.trim()}
+                                    aria-label="Post comment"
+                                >
+                                    <Send size={17} />
+                                </button>
+                            </form>
+                        </article>
+                    );
+                })}
             </div>
-
-        </div>
-
+        </main>
     );
-
 }
 
 export default Home;

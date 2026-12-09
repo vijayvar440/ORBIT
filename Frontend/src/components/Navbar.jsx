@@ -1,5 +1,5 @@
 
-import { Link, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import axios from "axios";
 
@@ -22,13 +22,6 @@ function Navbar() {
     const [users, setUsers] = useState([]);
     const [unreadCount, setUnreadCount] = useState(0);
 
-    // LOGOUT
-    const logout = () => {
-        localStorage.removeItem("token");
-        localStorage.removeItem("userId");
-        navigate("/login");
-    };
-
     // SEARCH USERS
     const searchUser = async (value) => {
         setKeyword(value);
@@ -45,10 +38,7 @@ function Navbar() {
 
             setUsers(response.data.users || []);
         } catch (err) {
-            console.log(
-                "Search Error:",
-                err.response?.data || err.message
-            );
+            console.log("Search Error:", err.response?.data || err.message);
             setUsers([]);
         }
     };
@@ -67,10 +57,7 @@ function Navbar() {
 
             setUnreadCount(response.data.count || 0);
         } catch (err) {
-            console.log(
-                "Notification Error:",
-                err.response?.data || err.message
-            );
+            console.log("Notification Error:", err.message);
         }
     };
 
@@ -80,18 +67,27 @@ function Navbar() {
         }
     }, []);
 
+    const navItems = [
+        { to: "/", label: "Home", icon: House },
+        { to: "/create-post", label: "Create", icon: SquarePlus },
+        { to: "/messages", label: "Messages", icon: MessageCircle },
+        { to: "/notifications", label: "Notifications", icon: Bell },
+        { to: "/profile", label: "Profile", icon: CircleUserRound },
+        { to: "/setting", label: "Settings", icon: Settings }
+    ];
+
     return (
         <nav className="navbar">
 
-            {/* LOGO */}
-            <Link to="/" className="logo">
-                <span className="logo-text">Orbit</span>
-                <span className="logo-dot">.</span>
-            </Link>
+            {/* BRAND LOGO */}
+            <NavLink to="/" className="logo" aria-label="ORBIT Home">
+                <span className="logo-text">ORBIT</span>
+                <span className="logo-dot"></span>
+            </NavLink>
 
             {/* SEARCH */}
             <div className="search">
-                <Search size={19} className="search-icon" />
+                <Search size={19} />
 
                 <input
                     type="text"
@@ -118,12 +114,12 @@ function Navbar() {
                                             user.profileImage ||
                                             "https://cdn-icons-png.flaticon.com/512/149/149071.png"
                                         }
-                                        alt="Profile"
+                                        alt=""
                                     />
 
-                                    <div className="search-user-info">
+                                    <div>
                                         <h4>{user.username}</h4>
-                                        <p>{user.bio || "Orbit member"}</p>
+                                        <p>{user.bio || "ORBIT member"}</p>
                                     </div>
                                 </div>
                             ))
@@ -138,48 +134,35 @@ function Navbar() {
 
             {/* NAVIGATION */}
             <div className="nav-menu">
+                {navItems.map((item) => {
+                    const Icon = item.icon;
 
-                <Link to="/" title="Home">
-                    <House size={22} />
-                    <span className="nav-label">Home</span>
-                </Link>
+                    return (
+                        <NavLink
+                            key={item.to}
+                            to={item.to}
+                            end={item.to === "/"}
+                            className={({ isActive }) =>
+                                isActive ? "active" : ""
+                            }
+                            aria-label={item.label}
+                            title={item.label}
+                        >
+                            <Icon size={21} />
 
-                <Link to="/create-post" title="Create Post">
-                    <SquarePlus size={22} />
-                    <span className="nav-label">Create</span>
-                </Link>
+                            {item.to === "/notifications" &&
+                                unreadCount > 0 && (
+                                    <span className="notification-badge">
+                                        {unreadCount > 99 ? "99+" : unreadCount}
+                                    </span>
+                                )}
 
-                <Link to="/messages" title="Messages">
-                    <MessageCircle size={22} />
-                    <span className="nav-label">Messages</span>
-                </Link>
-
-                <Link
-                    to="/notifications"
-                    className="notification-link"
-                    title="Notifications"
-                >
-                    <Bell size={22} />
-
-                    {unreadCount > 0 && (
-                        <span className="notification-badge">
-                            {unreadCount > 99 ? "99+" : unreadCount}
-                        </span>
-                    )}
-
-                    <span className="nav-label">Notifications</span>
-                </Link>
-
-                <Link to="/profile" title="Profile">
-                    <CircleUserRound size={22} />
-                    <span className="nav-label">Profile</span>
-                </Link>
-
-                <Link to="/setting" title="Settings">
-                    <Settings size={22} />
-                    <span className="nav-label">Settings</span>
-                </Link>
-
+                            <span className="nav-label">
+                                {item.label}
+                            </span>
+                        </NavLink>
+                    );
+                })}
             </div>
         </nav>
     );
