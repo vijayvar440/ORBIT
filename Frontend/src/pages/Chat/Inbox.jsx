@@ -1,14 +1,26 @@
+
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
+import {
+    MessageCircle,
+    Search,
+    CircleUserRound,
+    Users,
+    ArrowRight
+} from "lucide-react";
 import "./Inbox.css";
 import socket from "../../socket";
+
+const DEFAULT_AVATAR =
+    "https://cdn-icons-png.flaticon.com/512/149/149071.png";
 
 function Inbox() {
     const navigate = useNavigate();
 
     const [chats, setChats] = useState([]);
     const [onlineUsers, setOnlineUsers] = useState([]);
+    const [search, setSearch] = useState("");
 
     const fetchInbox = async () => {
         try {
@@ -21,7 +33,7 @@ function Inbox() {
                 }
             );
 
-            setChats(response.data);
+            setChats(Array.isArray(response.data) ? response.data : []);
         } catch (err) {
             console.log(err.response?.data || err.message);
         }
@@ -30,76 +42,158 @@ function Inbox() {
     useEffect(() => {
         socket.emit("join", localStorage.getItem("userId"));
 
-        socket.on("online-users", (users) => {
-            setOnlineUsers(users);
-        });
+        const handleOnlineUsers = (users) => {
+            setOnlineUsers(Array.isArray(users) ? users : []);
+        };
+
+        socket.on("online-users", handleOnlineUsers);
 
         fetchInbox();
 
         return () => {
-            socket.off("online-users");
+            socket.off("online-users", handleOnlineUsers);
         };
     }, []);
 
+    const isOnline = (id) =>
+        onlineUsers.some((onlineId) => String(onlineId) === String(id));
+
+    const filteredChats = chats.filter((chat) =>
+        chat.user?.username?.toLowerCase().includes(search.toLowerCase())
+    );
+
+    const onlineCount = chats.filter(
+        (chat) => chat.user && isOnline(chat.user._id)
+    ).length;
+
     return (
-        <div className="inbox-container">
+        <main className="inbox-page">
+            <section className="inbox-container">
 
-            <h2>💬 Messages</h2>
-
-            {chats.length === 0 ? (
-                <p>No Chats Yet</p>
-            ) : (
-                chats
-                    .filter((chat) => chat.user !== null)
-                    .map((chat) => (
-                        <div
-                            key={chat.user._id}
-                            className="chat-card"
-                            onClick={() =>
-                                navigate(`/chat/${chat.user._id}`)
-                            }
-                        >
-
-                            <img
-                                src={
-                                    chat.user.profileImage ||
-                                    "https://cdn-icons-png.flaticon.com/512/149/149071.png"
-                                }
-                                alt="profile"
-                            />
-
-                            <div className="chat-info">
-
-                                <h3>
-                                    {chat.user.username}
-                                </h3>
-
-                                <p
-                                    style={{
-                                        color: onlineUsers.includes(
-                                            chat.user._id
-                                        )
-                                            ? "green"
-                                            : "gray",
-                                        fontSize: "13px",
-                                    }}
-                                >
-                                    {onlineUsers.includes(chat.user._id)
-                                        ? "🟢 Online"
-                                        : "⚫ Offline"}
-                                </p>
-
-                                <p>
-                                    {chat.lastMessage}
-                                </p>
-
-                            </div>
-
+                {/* HEADER */}
+                <header className="inbox-header">
+                    <div className="inbox-heading">
+                        <div className="inbox-heading-icon">
+                            <MessageCircle size={23} />
                         </div>
-                    ))
-            )}
 
-        </div>
+                        <div>
+                            <h1>Messages</h1>
+                            <p>Your conversations, all in one place</p>
+                        </div>
+                    </div>
+
+                    <div className="inbox-online-summary">
+                        <span className="online-dot"></span>
+                        {onlineCount} online
+                    </div>
+                </header>
+
+                {/* SEARCH */}
+                <div className="inbox-search">
+                    <Search size={19} />
+
+                    <input
+                        type="text"
+                        placeholder="Search conversations..."
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                    />
+                </div>
+
+                {/* CONVERSATION LIST */}
+                <div className="inbox-list-heading">
+                    <h2>Recent conversations</h2>
+                    <span>{filteredChats.length}</span>
+                </div>
+
+                {filteredChats.length === 0 ? (
+                    <div className="inbox-empty">
+                        <div className="empty-message-icon">
+                            {search ? (
+                                <Search size={30} />
+                            ) : (
+                                <MessageCircle size={30} />
+                            )}
+                        </div>
+
+                        <h3>
+                            {search ? "No conversations found" : "No chats yet"}
+                        </h3>
+
+                        <p>
+                            {search
+                                ? "Try searching with another username."
+                                : "Start a conversation and connect with people on ORBIT."}
+                        </p>
+                    </div>
+                ) : (
+                    <div className="inbox-chat-list">
+                        {filteredChats.map((chat) => {
+                            const user = chat.user;
+                            const online = isOnline(user._id);
+
+                            return (
+                                <article
+                                    key={user._id}
+                                    className="inbox-chat-card"
+                                    onClick={() =>
+                                        navigate(`/chat/${user._id}`)
+                                    }
+                                >
+                                    {/* AVATAR */}
+                                    <div className="inbox-avatar-wrap">
+                                        <img
+                                            src={user.profileImage || DEFAULT_AVATAR}
+                                            alt={user.username || "User"}
+                                            className="inbox-avatar"
+                                            onError={(e) => {
+                                                e.currentTarget.src = DEFAULT_AVATAR;
+                                            }}
+                                        />
+
+                                        <span
+                                            className={`inbox-status ${
+                                                online ? "is-online" : "is-offline"
+                                            }`}
+                                        />
+                                    </div>
+
+                                    {/* USER DETAILS */}
+                                    <div className="inbox-chat-info">
+                                        <div className="inbox-user-top">
+                                            <h3>{user.username || "ORBIT User"}</h3>
+
+                                            {online && (
+                                                <span className="inbox-online-label">
+                                                    Online
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        <p className="inbox-last-message">
+                                            {chat.lastMessage || "Start a conversation"}
+                                        </p>
+                                    </div>
+
+                                    {/* ARROW */}
+                                    <div className="inbox-chat-arrow">
+                                        <ArrowRight size={17} />
+                                    </div>
+                                </article>
+                            );
+                        })}
+                    </div>
+                )}
+
+                {/* FOOTER */}
+                <div className="inbox-footer">
+                    <Users size={15} />
+                    <span>Stay connected with your ORBIT community</span>
+                </div>
+
+            </section>
+        </main>
     );
 }
 
