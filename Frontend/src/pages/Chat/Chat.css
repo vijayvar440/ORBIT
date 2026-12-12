@@ -906,3 +906,76 @@ body.dark .incoming-call {
 body.dark .incoming-call p {
     color: #94a3b8;
 }
+/* =========================================
+   ORBIT CHAT - MOBILE KEYBOARD FIX
+========================================= */
+
+@media (max-width: 768px) {
+
+    html,
+    body,
+    #root {
+        min-height: 100%;
+    }
+
+    body {
+        overflow-x: hidden;
+    }
+
+    .chat-container {
+        width: 100%;
+        max-width: 100%;
+        height: calc(100dvh - 150px);
+        min-height: 0;
+        margin: 0;
+        border-radius: 0;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .chat-header {
+        flex: 0 0 58px;
+        min-height: 58px;
+        position: relative;
+        z-index: 20;
+    }
+
+    .chat-body {
+        flex: 1 1 0;
+        min-height: 0;
+        height: auto;
+        overflow-y: auto;
+        overflow-x: hidden;
+        display: flex;
+        flex-direction: column;
+        padding: 12px;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .chat-footer {
+        flex: 0 0 62px;
+        min-height: 62px;
+        position: relative;
+        z-index: 20;
+        padding: 7px 10px;
+    }
+
+    .chat-footer input {
+        min-width: 0;
+        height: 46px;
+        font-size: 16px;
+    }
+
+    .chat-footer button {
+        flex: 0 0 46px;
+        width: 46px;
+        height: 46px;
+    }
+
+    .my-message,
+    .other-message {
+        flex-shrink: 0;
+    }
+}
