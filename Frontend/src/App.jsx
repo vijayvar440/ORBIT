@@ -1,5 +1,6 @@
+
 import { useEffect } from "react";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, useLocation } from "react-router-dom";
 
 import Home from "./pages/Home/Home";
 import Login from "./pages/Auth/Login";
@@ -27,275 +28,162 @@ import Discover from "./pages/Discover/Discover";
 import Notifications from "./pages/Notifications/Notifications";
 import Broadcast from "./pages/Author/Broadcast";
 
-
-// =====================================================
-// VAPID BASE64 → UINT8ARRAY
-// =====================================================
+// ==========================================
+// VAPID BASE64 TO UINT8ARRAY
+// ==========================================
 
 const urlBase64ToUint8Array = (base64String) => {
     const padding = "=".repeat(
         (4 - (base64String.length % 4)) % 4
     );
 
-    const base64 = (
-        base64String + padding
-    )
+    const base64 = (base64String + padding)
         .replace(/-/g, "+")
         .replace(/_/g, "/");
 
     const rawData = window.atob(base64);
 
     return Uint8Array.from(
-        [...rawData].map((char) =>
-            char.charCodeAt(0)
-        )
+        [...rawData].map((char) => char.charCodeAt(0))
     );
 };
 
-
-// =====================================================
+// ==========================================
 // APP
-// =====================================================
+// ==========================================
 
 function App() {
+    const location = useLocation();
 
-    // =================================================
+    // Hide Navbar only on individual chat page
+    const isChatPage = location.pathname.startsWith("/chat/");
+
+    // ======================================
     // PUSH NOTIFICATION SETUP
-    // =================================================
+    // ======================================
 
     useEffect(() => {
-
         const setupPushNotifications = async () => {
-
             try {
-
-                // Browser support check
                 if (
                     !("Notification" in window) ||
                     !("serviceWorker" in navigator) ||
                     !("PushManager" in window)
                 ) {
                     console.log(
-                        "❌ Push notifications are not supported"
+                        "Push notifications are not supported"
                     );
-
                     return;
                 }
 
-
-                // User login check
-                const token =
-                    localStorage.getItem("token");
+                const token = localStorage.getItem("token");
 
                 if (!token) {
-
                     console.log(
-                        "⚠️ User not logged in. Push setup skipped."
+                        "User not logged in. Push setup skipped."
                     );
-
                     return;
                 }
 
-
-                // =================================================
-                // NOTIFICATION PERMISSION
-                // =================================================
-
-                let permission =
-                    Notification.permission;
-
+                let permission = Notification.permission;
 
                 if (permission === "default") {
-
                     permission =
                         await Notification.requestPermission();
                 }
 
-
-                console.log(
-                    "🔔 Notification permission:",
-                    permission
-                );
-
-
                 if (permission !== "granted") {
-
                     console.log(
-                        "❌ Notification permission not granted"
+                        "Notification permission not granted"
                     );
-
                     return;
                 }
-
-
-                // =================================================
-                // SERVICE WORKER
-                // =================================================
 
                 const registration =
                     await navigator.serviceWorker.ready;
 
-
-                console.log(
-                    "✅ Service Worker ready"
-                );
-
-
-                // =================================================
-                // GET EXISTING SUBSCRIPTION
-                // =================================================
-
                 let subscription =
                     await registration.pushManager.getSubscription();
 
-
-                // =================================================
-                // CREATE NEW SUBSCRIPTION
-                // =================================================
-
                 if (!subscription) {
-
-                    console.log(
-                        "🔄 Creating Push Subscription..."
+                    const vapidResponse = await fetch(
+                        "https://orbit-backend-94nx.onrender.com/api/push/vapid-public-key",
+                        {
+                            headers: {
+                                Authorization: `Bearer ${token}`
+                            }
+                        }
                     );
 
-
-                    // Get VAPID public key
-                    const vapidResponse =
-                        await fetch(
-                            "https://orbit-backend-94nx.onrender.com/api/push/vapid-public-key",
-                            {
-                                headers: {
-                                    Authorization:
-                                        `Bearer ${token}`
-                                }
-                            }
-                        );
-
-
                     if (!vapidResponse.ok) {
-
-                        const errorText =
-                            await vapidResponse.text();
-
-                        console.log(
-                            "❌ VAPID API ERROR:",
-                            errorText
-                        );
-
                         throw new Error(
                             "Unable to get VAPID public key"
                         );
                     }
 
-
                     const vapidData =
                         await vapidResponse.json();
 
-
                     if (!vapidData.publicKey) {
-
                         throw new Error(
                             "VAPID public key missing"
                         );
                     }
 
-
-                    // Subscribe browser
                     subscription =
                         await registration.pushManager.subscribe({
-
                             userVisibleOnly: true,
-
                             applicationServerKey:
                                 urlBase64ToUint8Array(
                                     vapidData.publicKey
                                 )
                         });
-
-
-                    console.log(
-                        "✅ New Push Subscription Created"
-                    );
-
-                } else {
-
-                    console.log(
-                        "✅ Existing Push Subscription Found"
-                    );
                 }
 
+                const saveResponse = await fetch(
+                    "https://orbit-backend-94nx.onrender.com/api/push/subscribe",
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            Authorization: `Bearer ${token}`
+                        },
+                        body: JSON.stringify(subscription)
+                    }
+                );
 
-                // =================================================
-                // SAVE SUBSCRIPTION TO BACKEND
-                // =================================================
-
-                const saveResponse =
-                    await fetch(
-                        "https://orbit-backend-94nx.onrender.com/api/push/subscribe",
-                        {
-                            method: "POST",
-
-                            headers: {
-                                "Content-Type":
-                                    "application/json",
-
-                                Authorization:
-                                    `Bearer ${token}`
-                            },
-
-                            body: JSON.stringify(
-                                subscription
-                            )
-                        }
-                    );
-
-
-                const saveData =
-                    await saveResponse.json();
-
+                const saveData = await saveResponse.json();
 
                 if (!saveResponse.ok) {
-
                     throw new Error(
                         saveData.message ||
                         "Push subscription save failed"
                     );
                 }
 
-
                 console.log(
-                    "✅ Push subscription saved:",
+                    "Push subscription saved:",
                     saveData.message
                 );
 
-
             } catch (error) {
-
-                console.log(
-                    "❌ PUSH SETUP ERROR:",
-                    error
-                );
+                console.log("PUSH SETUP ERROR:", error);
             }
         };
 
-
         setupPushNotifications();
-
     }, []);
 
-
-    // =================================================
+    // ======================================
     // ROUTES
-    // =================================================
+    // ======================================
 
     return (
         <>
-            <Navbar />
+            {!isChatPage && <Navbar />}
 
             <Routes>
-
-                {/* ================= PUBLIC ================= */}
+                {/* PUBLIC ROUTES */}
 
                 <Route
                     path="/"
@@ -327,13 +215,18 @@ function App() {
                     element={<Followers />}
                 />
 
+                {/* INDIVIDUAL CHAT */}
+
                 <Route
                     path="/chat/:userId"
-                    element={<Chat />}
+                    element={
+                        <ProtectedRoute>
+                            <Chat />
+                        </ProtectedRoute>
+                    }
                 />
 
-
-                {/* ================= MESSAGES ================= */}
+                {/* MESSAGES INBOX */}
 
                 <Route
                     path="/messages"
@@ -344,8 +237,7 @@ function App() {
                     }
                 />
 
-
-                {/* ================= PROFILE ================= */}
+                {/* PROFILE */}
 
                 <Route
                     path="/profile"
@@ -356,8 +248,7 @@ function App() {
                     }
                 />
 
-
-                {/* ================= USERS ================= */}
+                {/* USERS */}
 
                 <Route
                     path="/users"
@@ -368,8 +259,7 @@ function App() {
                     }
                 />
 
-
-                {/* ================= CREATE POST ================= */}
+                {/* CREATE POST */}
 
                 <Route
                     path="/create-post"
@@ -380,8 +270,7 @@ function App() {
                     }
                 />
 
-
-                {/* ================= EDIT POST ================= */}
+                {/* EDIT POST */}
 
                 <Route
                     path="/edit-post/:id"
@@ -392,8 +281,7 @@ function App() {
                     }
                 />
 
-
-                {/* ================= EDIT PROFILE ================= */}
+                {/* EDIT PROFILE */}
 
                 <Route
                     path="/edit-profile"
@@ -404,8 +292,7 @@ function App() {
                     }
                 />
 
-
-                {/* ================= SETTINGS ================= */}
+                {/* SETTINGS */}
 
                 <Route
                     path="/setting"
@@ -416,8 +303,7 @@ function App() {
                     }
                 />
 
-
-                {/* ================= NOTIFICATIONS ================= */}
+                {/* NOTIFICATIONS */}
 
                 <Route
                     path="/notifications"
@@ -428,16 +314,12 @@ function App() {
                     }
                 />
 
-
-                {/* ================= AUTHOR ================= */}
+                {/* AUTHOR */}
 
                 <Route
                     path="/author/broadcast"
-                    element={
-                        <Broadcast />
-                    }
+                    element={<Broadcast />}
                 />
-
             </Routes>
         </>
     );
