@@ -1601,11 +1601,18 @@ function Chat() {
     // AUTO SCROLL
     // =====================================================
 
-    useEffect(() => {
-        messagesEndRef.current?.scrollIntoView({
-            behavior: "smooth"
-        });
-    }, [messages]);
+    
+useEffect(() => {
+    const chatBody = messagesEndRef.current?.parentElement;
+
+    if (!chatBody) return;
+
+    chatBody.scrollTo({
+        top: chatBody.scrollHeight,
+        behavior: "smooth"
+    });
+}, [messages]);
+
 
     // =====================================================
     // TYPING CLEANUP
@@ -1618,6 +1625,62 @@ function Chat() {
             );
         };
     }, []);
+
+
+
+// =====================================================
+// MOBILE KEYBOARD / VIEWPORT FIX
+// =====================================================
+
+
+useEffect(() => {
+    const updateChatViewport = () => {
+        const viewport = window.visualViewport;
+
+        const height = viewport
+            ? viewport.height
+            : window.innerHeight;
+
+        const top = viewport
+            ? viewport.offsetTop
+            : 0;
+
+        document.documentElement.style.setProperty(
+            "--chat-viewport-height",
+            `${height}px`
+        );
+
+        document.documentElement.style.setProperty(
+            "--chat-viewport-top",
+            `${top}px`
+        );
+    };
+
+    updateChatViewport();
+
+    const viewport = window.visualViewport;
+
+    viewport?.addEventListener("resize", updateChatViewport);
+    viewport?.addEventListener("scroll", updateChatViewport);
+    window.addEventListener("resize", updateChatViewport);
+    window.addEventListener("orientationchange", updateChatViewport);
+
+    return () => {
+        viewport?.removeEventListener("resize", updateChatViewport);
+        viewport?.removeEventListener("scroll", updateChatViewport);
+        window.removeEventListener("resize", updateChatViewport);
+        window.removeEventListener("orientationchange", updateChatViewport);
+
+        document.documentElement.style.removeProperty(
+            "--chat-viewport-height"
+        );
+
+        document.documentElement.style.removeProperty(
+            "--chat-viewport-top"
+        );
+    };
+}, []);
+
 
     // =====================================================
     // DELETE MESSAGE

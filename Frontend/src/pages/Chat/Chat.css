@@ -1586,3 +1586,111 @@ body,
     overflow: hidden;
 }
 
+
+/* =========================================
+   ORBIT - STABLE MOBILE CHAT KEYBOARD FIX
+========================================= */
+
+.chat-container {
+    position: fixed !important;
+    inset: 0 !important;
+
+    width: 100% !important;
+    height: var(--chat-viewport-height, 100dvh) !important;
+
+    min-height: 0 !important;
+    max-height: none !important;
+
+    display: flex !important;
+    flex-direction: column !important;
+
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+
+    margin: 0 !important;
+    border-radius: 0 !important;
+    z-index: 1000;
+}
+
+/* Header */
+.chat-header {
+    position: relative !important;
+
+    flex: 0 0 62px !important;
+    height: 62px !important;
+    min-height: 62px !important;
+
+    display: flex;
+    align-items: center;
+
+    z-index: 20;
+}
+
+/* Username */
+.chat-user-info {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.chat-header h3,
+.chat-header p {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Messages */
+.chat-body {
+    flex: 1 1 0 !important;
+    height: 0 !important;
+    min-height: 0 !important;
+
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Footer */
+.chat-footer {
+    position: relative !important;
+
+    flex: 0 0 auto !important;
+    min-height: 62px;
+
+    display: flex;
+    align-items: center;
+
+    z-index: 30;
+    box-sizing: border-box;
+}
+
+/* Mobile */
+@media (max-width: 768px) {
+    .chat-header {
+        flex-basis: 62px !important;
+        height: 62px !important;
+        min-height: 62px !important;
+        padding: 7px 10px;
+    }
+
+    .chat-body {
+        padding: 12px 10px;
+    }
+
+    .chat-footer {
+        padding: 7px 9px;
+        padding-bottom: max(7px, env(safe-area-inset-bottom));
+    }
+
+    .chat-footer input {
+        font-size: 16px !important;
+        min-width: 0;
+    }
+
+    .call-buttons {
+        flex-shrink: 0;
+    }
+}
