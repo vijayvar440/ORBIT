@@ -28,10 +28,6 @@ import Discover from "./pages/Discover/Discover";
 import Notifications from "./pages/Notifications/Notifications";
 import Broadcast from "./pages/Author/Broadcast";
 
-// ==========================================
-// VAPID BASE64 TO UINT8ARRAY
-// ==========================================
-
 const urlBase64ToUint8Array = (base64String) => {
     const padding = "=".repeat(
         (4 - (base64String.length % 4)) % 4
@@ -48,19 +44,11 @@ const urlBase64ToUint8Array = (base64String) => {
     );
 };
 
-// ==========================================
-// APP
-// ==========================================
-
 function App() {
     const location = useLocation();
 
-    // Hide Navbar only on individual chat page
+    // Chat screen par main Navbar hide rahega.
     const isChatPage = location.pathname.startsWith("/chat/");
-
-    // ======================================
-    // PUSH NOTIFICATION SETUP
-    // ======================================
 
     useEffect(() => {
         const setupPushNotifications = async () => {
@@ -70,37 +58,29 @@ function App() {
                     !("serviceWorker" in navigator) ||
                     !("PushManager" in window)
                 ) {
-                    console.log(
-                        "Push notifications are not supported"
-                    );
+                    console.log("Push notifications are not supported");
                     return;
                 }
 
                 const token = localStorage.getItem("token");
 
                 if (!token) {
-                    console.log(
-                        "User not logged in. Push setup skipped."
-                    );
+                    console.log("User not logged in. Push setup skipped.");
                     return;
                 }
 
                 let permission = Notification.permission;
 
                 if (permission === "default") {
-                    permission =
-                        await Notification.requestPermission();
+                    permission = await Notification.requestPermission();
                 }
 
                 if (permission !== "granted") {
-                    console.log(
-                        "Notification permission not granted"
-                    );
+                    console.log("Notification permission not granted");
                     return;
                 }
 
-                const registration =
-                    await navigator.serviceWorker.ready;
+                const registration = await navigator.serviceWorker.ready;
 
                 let subscription =
                     await registration.pushManager.getSubscription();
@@ -116,27 +96,21 @@ function App() {
                     );
 
                     if (!vapidResponse.ok) {
-                        throw new Error(
-                            "Unable to get VAPID public key"
-                        );
+                        throw new Error("Unable to get VAPID public key");
                     }
 
-                    const vapidData =
-                        await vapidResponse.json();
+                    const vapidData = await vapidResponse.json();
 
                     if (!vapidData.publicKey) {
-                        throw new Error(
-                            "VAPID public key missing"
-                        );
+                        throw new Error("VAPID public key missing");
                     }
 
                     subscription =
                         await registration.pushManager.subscribe({
                             userVisibleOnly: true,
-                            applicationServerKey:
-                                urlBase64ToUint8Array(
-                                    vapidData.publicKey
-                                )
+                            applicationServerKey: urlBase64ToUint8Array(
+                                vapidData.publicKey
+                            )
                         });
                 }
 
@@ -156,16 +130,11 @@ function App() {
 
                 if (!saveResponse.ok) {
                     throw new Error(
-                        saveData.message ||
-                        "Push subscription save failed"
+                        saveData.message || "Push subscription save failed"
                     );
                 }
 
-                console.log(
-                    "Push subscription saved:",
-                    saveData.message
-                );
-
+                console.log("Push subscription saved:", saveData.message);
             } catch (error) {
                 console.log("PUSH SETUP ERROR:", error);
             }
@@ -174,48 +143,22 @@ function App() {
         setupPushNotifications();
     }, []);
 
-    // ======================================
-    // ROUTES
-    // ======================================
-
     return (
         <>
             {!isChatPage && <Navbar />}
 
             <Routes>
-                {/* PUBLIC ROUTES */}
+                <Route path="/" element={<Home />} />
 
-                <Route
-                    path="/"
-                    element={<Home />}
-                />
+                <Route path="/login" element={<Login />} />
 
-                <Route
-                    path="/login"
-                    element={<Login />}
-                />
+                <Route path="/register" element={<Register />} />
 
-                <Route
-                    path="/register"
-                    element={<Register />}
-                />
+                <Route path="/post/:id" element={<SinglePost />} />
 
-                <Route
-                    path="/post/:id"
-                    element={<SinglePost />}
-                />
+                <Route path="/user/:id" element={<UserProfile />} />
 
-                <Route
-                    path="/user/:id"
-                    element={<UserProfile />}
-                />
-
-                <Route
-                    path="/followers/:id"
-                    element={<Followers />}
-                />
-
-                {/* INDIVIDUAL CHAT */}
+                <Route path="/followers/:id" element={<Followers />} />
 
                 <Route
                     path="/chat/:userId"
@@ -226,8 +169,6 @@ function App() {
                     }
                 />
 
-                {/* MESSAGES INBOX */}
-
                 <Route
                     path="/messages"
                     element={
@@ -236,8 +177,6 @@ function App() {
                         </ProtectedRoute>
                     }
                 />
-
-                {/* PROFILE */}
 
                 <Route
                     path="/profile"
@@ -248,8 +187,6 @@ function App() {
                     }
                 />
 
-                {/* USERS */}
-
                 <Route
                     path="/users"
                     element={
@@ -258,8 +195,6 @@ function App() {
                         </ProtectedRoute>
                     }
                 />
-
-                {/* CREATE POST */}
 
                 <Route
                     path="/create-post"
@@ -270,8 +205,6 @@ function App() {
                     }
                 />
 
-                {/* EDIT POST */}
-
                 <Route
                     path="/edit-post/:id"
                     element={
@@ -280,8 +213,6 @@ function App() {
                         </ProtectedRoute>
                     }
                 />
-
-                {/* EDIT PROFILE */}
 
                 <Route
                     path="/edit-profile"
@@ -292,8 +223,6 @@ function App() {
                     }
                 />
 
-                {/* SETTINGS */}
-
                 <Route
                     path="/setting"
                     element={
@@ -302,8 +231,6 @@ function App() {
                         </ProtectedRoute>
                     }
                 />
-
-                {/* NOTIFICATIONS */}
 
                 <Route
                     path="/notifications"
@@ -314,11 +241,13 @@ function App() {
                     }
                 />
 
-                {/* AUTHOR */}
-
                 <Route
                     path="/author/broadcast"
-                    element={<Broadcast />}
+                    element={
+                        <ProtectedRoute>
+                            <Broadcast />
+                        </ProtectedRoute>
+                    }
                 />
             </Routes>
         </>

@@ -1,20 +1,20 @@
 
-/* PAGE */
+/* =====================================
+   ORBIT - WHATSAPP STYLE INBOX
+===================================== */
 
 .inbox-page {
     width: 100%;
-    min-height: calc(100vh - 76px);
-    padding: 28px 14px 40px;
-    box-sizing: border-box;
+    min-height: calc(100dvh - 76px);
+    padding: 25px 14px 35px;
     display: flex;
     justify-content: center;
+    box-sizing: border-box;
     background:
         radial-gradient(ellipse at top, #142746 0%, transparent 55%),
         #080d1c;
     color: #f1f5f9;
 }
-
-/* MAIN CONTAINER */
 
 .inbox-container {
     width: 100%;
@@ -24,7 +24,7 @@
     box-sizing: border-box;
     border: 1px solid #263650;
     border-radius: 19px;
-    background: linear-gradient(150deg, #121e34, #0d1729);
+    background: #101b2d;
     box-shadow: 0 15px 45px #00000030;
 }
 
@@ -60,10 +60,10 @@
 
 .inbox-heading h1 {
     margin: 0;
-    color: #f8fafc;
     font-size: 23px;
     font-weight: 800;
     letter-spacing: -0.5px;
+    color: #f8fafc;
 }
 
 .inbox-heading p {
@@ -97,14 +97,14 @@
 /* SEARCH */
 
 .inbox-search {
-    height: 46px;
+    height: 47px;
     display: flex;
     align-items: center;
     gap: 11px;
-    padding: 0 15px;
-    margin-bottom: 24px;
+    padding: 0 14px;
+    margin-bottom: 25px;
     border: 1px solid #2b3c57;
-    border-radius: 12px;
+    border-radius: 13px;
     background: #0b1426;
     color: #94a3b8;
     transition: 0.2s ease;
@@ -129,13 +129,24 @@
     color: #74849c;
 }
 
+.inbox-search-clear {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    cursor: pointer;
+}
+
 /* LIST HEADING */
 
 .inbox-list-heading {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 10px;
+    margin-bottom: 9px;
 }
 
 .inbox-list-heading h2 {
@@ -167,27 +178,30 @@
 
 .inbox-chat-card {
     min-width: 0;
+    min-height: 76px;
     display: flex;
     align-items: center;
     gap: 13px;
-    padding: 14px 10px;
+    padding: 12px 10px;
     border-bottom: 1px solid #263650;
-    border-radius: 11px;
     cursor: pointer;
-    transition: background 0.2s ease, border-color 0.2s ease;
+    transition: background 0.2s ease;
 }
 
 .inbox-chat-card:hover {
     background: #1a2b45;
-    border-bottom-color: #3b82f655;
+}
+
+.inbox-chat-card:active {
+    background: #223754;
 }
 
 /* AVATAR */
 
 .inbox-avatar-wrap {
     position: relative;
-    width: 51px;
-    height: 51px;
+    width: 53px;
+    height: 53px;
     flex-shrink: 0;
 }
 
@@ -207,20 +221,16 @@
     bottom: 1px;
     width: 12px;
     height: 12px;
-    border: 2px solid #111b30;
+    border: 2px solid #101b2d;
     border-radius: 50%;
 }
 
-.is-online {
+.inbox-status.is-online {
     background: #22c55e;
     box-shadow: 0 0 7px #22c55e88;
 }
 
-.is-offline {
-    background: #64748b;
-}
-
-/* USER INFO */
+/* USER DETAILS */
 
 .inbox-chat-info {
     flex: 1;
@@ -230,7 +240,8 @@
 .inbox-user-top {
     display: flex;
     align-items: center;
-    gap: 9px;
+    justify-content: space-between;
+    gap: 10px;
     min-width: 0;
 }
 
@@ -245,40 +256,71 @@
     white-space: nowrap;
 }
 
-.inbox-online-label {
+.inbox-chat-time {
     flex-shrink: 0;
-    color: #4ade80;
+    color: #8495ac;
     font-size: 10px;
-    font-weight: 700;
+}
+
+/* LAST MESSAGE */
+
+.inbox-message-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 7px;
 }
 
 .inbox-last-message {
-    margin: 6px 0 0;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin: 0;
     overflow: hidden;
     color: #94a3b8;
     font-size: 12px;
+}
+
+.inbox-last-message > span:last-child {
+    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-/* ARROW */
-
-.inbox-chat-arrow {
-    width: 30px;
-    height: 30px;
+.inbox-preview-icon {
+    display: flex;
+    align-items: center;
     flex-shrink: 0;
+    color: #60a5fa;
+}
+
+/* UNREAD BADGE */
+
+.inbox-unread-badge {
+    min-width: 19px;
+    height: 19px;
+    padding: 0 5px;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 9px;
-    color: #7185a2;
-    transition: 0.2s ease;
+    border-radius: 20px;
+    background: #22c55e;
+    color: #07150c;
+    font-size: 10px;
+    font-weight: 800;
+    box-sizing: border-box;
 }
 
-.inbox-chat-card:hover .inbox-chat-arrow {
-    background: #2563eb25;
-    color: #60a5fa;
-    transform: translateX(2px);
+.inbox-chat-card.has-unread .inbox-user-top h3 {
+    color: #ffffff;
+}
+
+.inbox-chat-card.has-unread .inbox-last-message {
+    color: #dbeafe;
+    font-weight: 600;
 }
 
 /* EMPTY STATE */
@@ -320,6 +362,34 @@
     line-height: 1.7;
 }
 
+/* LOADING */
+
+.inbox-loading {
+    min-height: 200px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 13px;
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+.inbox-spinner {
+    width: 27px;
+    height: 27px;
+    border: 3px solid #263650;
+    border-top-color: #3b82f6;
+    border-radius: 50%;
+    animation: inboxSpin 0.8s linear infinite;
+}
+
+@keyframes inboxSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 /* FOOTER */
 
 .inbox-footer {
@@ -338,41 +408,50 @@
 
 @media (max-width: 768px) {
     .inbox-page {
-        min-height: calc(100vh - 150px);
-        padding: 14px 10px 25px;
+        min-height: calc(100dvh - 70px);
+        padding: 12px 9px 22px;
     }
 
     .inbox-container {
-        padding: 17px 13px;
+        padding: 17px 12px;
         border-radius: 15px;
+    }
+
+    .inbox-header {
+        margin-bottom: 19px;
     }
 
     .inbox-heading h1 {
         font-size: 21px;
     }
 
-    .inbox-header {
-        margin-bottom: 18px;
-    }
-
     .inbox-chat-card {
-        padding: 13px 6px;
+        min-height: 72px;
+        padding: 11px 5px;
         gap: 11px;
     }
 
     .inbox-avatar-wrap {
-        width: 46px;
-        height: 46px;
+        width: 48px;
+        height: 48px;
+    }
+
+    .inbox-user-top h3 {
+        font-size: 13px;
+    }
+
+    .inbox-last-message {
+        font-size: 11px;
     }
 }
 
 @media (max-width: 380px) {
     .inbox-page {
-        padding: 10px 7px 20px;
+        padding: 9px 6px 18px;
     }
 
     .inbox-container {
-        padding: 14px 10px;
+        padding: 14px 9px;
     }
 
     .inbox-heading-icon {
@@ -394,7 +473,7 @@
     }
 
     .inbox-avatar-wrap {
-        width: 43px;
-        height: 43px;
+        width: 44px;
+        height: 44px;
     }
 }

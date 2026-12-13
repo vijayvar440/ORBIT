@@ -7,7 +7,10 @@ import {
     MessageCircle,
     Search,
     Users,
-    ArrowRight
+    Camera,
+    Video,
+    FileText,
+    X
 } from "lucide-react";
 
 import "./Inbox.css";
@@ -16,20 +19,57 @@ import socket from "../../socket";
 const DEFAULT_AVATAR =
     "https://cdn-icons-png.flaticon.com/512/149/149071.png";
 
-function Inbox() {
+function formatChatTime(dateValue) {
+    if (!dateValue) return "";
 
+    const date = new Date(dateValue);
+
+    if (Number.isNaN(date.getTime())) return "";
+
+    const now = new Date();
+
+    const isToday =
+        date.toDateString() === now.toDateString();
+
+    const yesterday = new Date();
+    yesterday.setDate(now.getDate() - 1);
+
+    const isYesterday =
+        date.toDateString() === yesterday.toDateString();
+
+    if (isToday) {
+        return date.toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit"
+        });
+    }
+
+    if (isYesterday) return "Yesterday";
+
+    if (date.getFullYear() === now.getFullYear()) {
+        return date.toLocaleDateString([], {
+            day: "2-digit",
+            month: "short"
+        });
+    }
+
+    return date.toLocaleDateString([], {
+        day: "2-digit",
+        month: "short",
+        year: "2-digit"
+    });
+}
+
+function Inbox() {
     const navigate = useNavigate();
 
     const [chats, setChats] = useState([]);
     const [onlineUsers, setOnlineUsers] = useState([]);
     const [search, setSearch] = useState("");
-
-    // ================= FETCH INBOX =================
+    const [loading, setLoading] = useState(true);
 
     const fetchInbox = useCallback(async () => {
-
         try {
-
             const response = await axios.get(
                 "https://orbit-backend-94nx.onrender.com/api/message/inbox",
                 {
@@ -44,209 +84,252 @@ function Inbox() {
                     ? response.data
                     : []
             );
-
         } catch (err) {
-
             console.log(
                 "Inbox Error:",
                 err.response?.data || err.message
             );
-
+        } finally {
+            setLoading(false);
         }
-
     }, []);
 
-    // ================= SOCKET & INBOX =================
-
+    // SOCKET + LIVE INBOX
     useEffect(() => {
-
         const userId = localStorage.getItem("userId");
 
         if (!userId) {
-            console.log("User ID not found");
+            setLoading(false);
             return;
         }
 
-        // Listen BEFORE joining
         const handleOnlineUsers = (users) => {
-
             setOnlineUsers(
-                Array.isArray(users)
-                    ? users.map(String)
-                    : []
+                Array.isArray(users) ? users.map(String) : []
             );
-
         };
 
-        // Join whenever socket connects or reconnects
         const handleConnect = () => {
-
-            console.log("🟢 Inbox Socket Connected:", socket.id);
-
             socket.emit("join", userId);
+        };
 
+        // New message received: refresh latest conversations
+        const handleNewMessage = () => {
+            fetchInbox();
+        };
+
+        // Refresh when user returns to the inbox tab
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === "visible") {
+                fetchInbox();
+            }
+        };
+
+        const handleWindowFocus = () => {
+            fetchInbox();
         };
 
         socket.on("online-users", handleOnlineUsers);
         socket.on("connect", handleConnect);
+        socket.on("receive_message", handleNewMessage);
 
-        // Handle already connected socket
         if (socket.connected) {
             handleConnect();
         }
 
         fetchInbox();
 
-        return () => {
+        document.addEventListener(
+            "visibilitychange",
+            handleVisibilityChange
+        );
 
+        window.addEventListener("focus", handleWindowFocus);
+
+        return () => {
             socket.off("online-users", handleOnlineUsers);
             socket.off("connect", handleConnect);
+            socket.off("receive_message", handleNewMessage);
 
+            document.removeEventListener(
+                "visibilitychange",
+                handleVisibilityChange
+            );
+
+            window.removeEventListener("focus", handleWindowFocus);
         };
-
     }, [fetchInbox]);
 
-    // ================= ONLINE CHECK =================
-
     const isOnline = (id) => {
-
         return onlineUsers.includes(String(id));
-
     };
 
-    // ================= FILTER CHATS =================
+    const getPreview = (chat) => {
+        const message = chat.lastMessage || "";
 
-    const filteredChats = chats.filter((chat) => {
+        if (message === "This message was deleted") {
+            return {
+                text: message,
+                icon: null
+            };
+        }
 
-        return chat.user?.username
+        if (message === "📷 Photo") {
+            return {
+                text: "Photo",
+                icon: <Camera size={15} />
+            };
+        }
+
+        if (message === "🎥 Video") {
+            return {
+                text: "Video",
+                icon: <Video size={15} />
+            };
+        }
+
+        if (message === "📎 File") {
+            return {
+                text: "File attachment",
+                icon: <FileText size={15} />
+            };
+        }
+
+        return {
+            text: message || "Start a conversation",
+            icon: null
+        };
+    };
+
+    const filteredChats = chats.filter((chat) =>
+        chat.user?.username
             ?.toLowerCase()
-            .includes(search.toLowerCase());
+            .includes(search.trim().toLowerCase())
+    );
 
-    });
-
-    // ================= ONLINE COUNT =================
-
-    const onlineCount = chats.filter((chat) => {
-
-        return chat.user && isOnline(chat.user._id);
-
-    }).length;
-
-    // ================= UI =================
+    const onlineCount = chats.filter((chat) =>
+        chat.user && isOnline(chat.user._id)
+    ).length;
 
     return (
-
         <main className="inbox-page">
-
             <section className="inbox-container">
 
                 {/* HEADER */}
-
                 <header className="inbox-header">
-
                     <div className="inbox-heading">
-
                         <div className="inbox-heading-icon">
                             <MessageCircle size={23} />
                         </div>
 
                         <div>
                             <h1>Messages</h1>
-                            <p>Your conversations, all in one place</p>
+                            <p>Stay connected with your people</p>
                         </div>
-
                     </div>
 
                     <div className="inbox-online-summary">
-
                         <span className="online-dot"></span>
-
                         {onlineCount} online
-
                     </div>
-
                 </header>
 
                 {/* SEARCH */}
-
                 <div className="inbox-search">
-
                     <Search size={19} />
 
                     <input
                         type="text"
-                        placeholder="Search conversations..."
+                        placeholder="Search people..."
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                     />
 
+                    {search && (
+                        <button
+                            type="button"
+                            className="inbox-search-clear"
+                            onClick={() => setSearch("")}
+                            aria-label="Clear search"
+                        >
+                            <X size={17} />
+                        </button>
+                    )}
                 </div>
 
-                {/* CONVERSATIONS */}
-
+                {/* LIST HEADING */}
                 <div className="inbox-list-heading">
-
-                    <h2>Recent conversations</h2>
-
+                    <h2>All messages</h2>
                     <span>{filteredChats.length}</span>
-
                 </div>
 
-                {filteredChats.length === 0 ? (
+                {/* LOADING */}
+                {loading ? (
+                    <div className="inbox-loading">
+                        <div className="inbox-spinner"></div>
+                        <p>Loading conversations...</p>
+                    </div>
+                ) : filteredChats.length === 0 ? (
 
+                    /* EMPTY STATE */
                     <div className="inbox-empty">
-
                         <div className="empty-message-icon">
-
                             {search
                                 ? <Search size={30} />
                                 : <MessageCircle size={30} />
                             }
-
                         </div>
 
                         <h3>
                             {search
                                 ? "No conversations found"
-                                : "No chats yet"
+                                : "No messages yet"
                             }
                         </h3>
 
                         <p>
                             {search
-                                ? "Try searching with another username."
-                                : "Start a conversation and connect with people on ORBIT."
+                                ? "Try another username."
+                                : "Your conversations will appear here when you start chatting."
                             }
                         </p>
-
                     </div>
 
                 ) : (
 
+                    /* CHAT LIST */
                     <div className="inbox-chat-list">
-
                         {filteredChats.map((chat) => {
-
                             const user = chat.user;
 
                             if (!user?._id) return null;
 
                             const online = isOnline(user._id);
+                            const preview = getPreview(chat);
+                            const unread = Number(chat.unreadCount) || 0;
 
                             return (
-
                                 <article
                                     key={user._id}
-                                    className="inbox-chat-card"
+                                    className={`inbox-chat-card ${
+                                        unread > 0 ? "has-unread" : ""
+                                    }`}
                                     onClick={() =>
                                         navigate(`/chat/${user._id}`)
                                     }
+                                    role="button"
+                                    tabIndex={0}
+                                    onKeyDown={(e) => {
+                                        if (
+                                            e.key === "Enter" ||
+                                            e.key === " "
+                                        ) {
+                                            navigate(`/chat/${user._id}`);
+                                        }
+                                    }}
                                 >
-
                                     {/* AVATAR */}
-
                                     <div className="inbox-avatar-wrap">
-
                                         <img
                                             src={
                                                 user.profileImage ||
@@ -255,80 +338,61 @@ function Inbox() {
                                             alt={user.username || "User"}
                                             className="inbox-avatar"
                                             onError={(e) => {
+                                                e.currentTarget.onerror = null;
                                                 e.currentTarget.src =
                                                     DEFAULT_AVATAR;
                                             }}
                                         />
 
-                                        <span
-                                            className={`inbox-status ${
-                                                online
-                                                    ? "is-online"
-                                                    : "is-offline"
-                                            }`}
-                                        />
-
+                                        {online && (
+                                            <span className="inbox-status is-online" />
+                                        )}
                                     </div>
 
-                                    {/* USER DETAILS */}
-
+                                    {/* USER + MESSAGE */}
                                     <div className="inbox-chat-info">
-
                                         <div className="inbox-user-top">
-
                                             <h3>
                                                 {user.username || "ORBIT User"}
                                             </h3>
 
-                                            {online && (
-                                                <span className="inbox-online-label">
-                                                    Online
-                                                </span>
-                                            )}
-
+                                            <span className="inbox-chat-time">
+                                                {formatChatTime(chat.time)}
+                                            </span>
                                         </div>
 
-                                        <p className="inbox-last-message">
-                                            {chat.lastMessage ||
-                                                "Start a conversation"}
-                                        </p>
+                                        <div className="inbox-message-bottom">
+                                            <p className="inbox-last-message">
+                                                {preview.icon && (
+                                                    <span className="inbox-preview-icon">
+                                                        {preview.icon}
+                                                    </span>
+                                                )}
 
+                                                <span>{preview.text}</span>
+                                            </p>
+
+                                            {unread > 0 && (
+                                                <span className="inbox-unread-badge">
+                                                    {unread > 99 ? "99+" : unread}
+                                                </span>
+                                            )}
+                                        </div>
                                     </div>
-
-                                    {/* ARROW */}
-
-                                    <div className="inbox-chat-arrow">
-                                        <ArrowRight size={17} />
-                                    </div>
-
                                 </article>
-
                             );
-
                         })}
-
                     </div>
-
                 )}
 
                 {/* FOOTER */}
-
                 <div className="inbox-footer">
-
                     <Users size={15} />
-
-                    <span>
-                        Stay connected with your ORBIT community
-                    </span>
-
+                    <span>Your ORBIT conversations</span>
                 </div>
-
             </section>
-
         </main>
-
     );
-
 }
 
 export default Inbox;

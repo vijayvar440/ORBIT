@@ -331,85 +331,106 @@ const getMessages = async (req, res) => {
 // GET INBOX
 // ===============================
 
+
+// ===============================
+// GET INBOX - WHATSAPP STYLE
+// ===============================
+
 const getInbox = async (req, res) => {
-
     try {
+        const myId = String(req.user.id);
 
-        const myId = req.user.id;
+        // Latest messages first
+        const messages = await messageModel.find({
+            $or: [
+                { sender: myId },
+                { receiver: myId }
+            ],
+            deletedFor: { $ne: myId }
+        })
+        .sort({ createdAt: -1 })
+        .lean();
 
+        const conversations = {};
 
-        const messages =
-            await messageModel.find({
+        // One latest message per user
+        for (const msg of messages) {
+            const senderId = String(msg.sender);
+            const receiverId = String(msg.receiver);
 
-                $or: [
+            const otherUserId =
+                senderId === myId ? receiverId : senderId;
 
-                    {
-                        sender: myId
-                    },
+            if (!conversations[otherUserId]) {
 
-                    {
-                        receiver: myId
+                let lastMessage = msg.message || "";
+
+                if (msg.deletedForEveryone) {
+                    lastMessage = "This message was deleted";
+                } else if (!lastMessage.trim()) {
+                    if (msg.image) {
+                        lastMessage = "📷 Photo";
+                    } else if (msg.video) {
+                        lastMessage = "🎥 Video";
+                    } else if (msg.file) {
+                        lastMessage = "📎 File";
+                    } else {
+                        lastMessage = "Message";
                     }
+                }
 
-                ]
-
-            }).sort({
-                createdAt: -1
-            });
-
-
-        const users = {};
-
-
-        for (let msg of messages) {
-
-            const otherUser =
-                String(msg.sender) === myId
-
-                    ? String(msg.receiver)
-
-                    : String(msg.sender);
-
-
-            if (!users[otherUser]) {
-
-                const user =
-                    await User.findById(otherUser);
-
-
-                users[otherUser] = {
-
-                    user,
-
-                    lastMessage:
-                        msg.message,
-
-                    time:
-                        msg.createdAt
-
+                conversations[otherUserId] = {
+                    userId: otherUserId,
+                    lastMessage,
+                    time: msg.createdAt,
+                    lastMessageId: msg._id,
+                    lastMessageSender: senderId,
+                    unreadCount: 0
                 };
-
             }
-
         }
 
+        // Get user details and unread counts
+        const inbox = await Promise.all(
+            Object.values(conversations).map(async (chat) => {
 
-        res.json(
-            Object.values(users)
+                const [user, unreadCount] = await Promise.all([
+                    User.findById(chat.userId)
+                        .select("username profileImage lastSeen"),
+
+                    messageModel.countDocuments({
+                        sender: chat.userId,
+                        receiver: myId,
+                        status: { $ne: "seen" },
+                        deletedFor: { $ne: myId },
+                        deletedForEveryone: { $ne: true }
+                    })
+                ]);
+
+                return {
+                    ...chat,
+                    user,
+                    unreadCount
+                };
+            })
         );
 
+        // Remove deleted users and sort latest conversation first
+        const result = inbox
+            .filter(chat => chat.user)
+            .sort((a, b) =>
+                new Date(b.time) - new Date(a.time)
+            );
+
+        return res.status(200).json(result);
+
     } catch (err) {
+        console.error("GET INBOX ERROR:", err);
 
-        console.log(err);
-
-        res.status(500).json({
-
+        return res.status(500).json({
             message: err.message
-
         });
-
     }
-
 };
 
 
