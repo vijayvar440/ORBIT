@@ -30,6 +30,12 @@ const postSchema = new mongoose.Schema(
                 ref: "User",
             },
         ],
+
+        visibility: {
+    type: String,
+    enum: ["public", "private"],
+    default: "public"
+},
         comments: [
             {
                 user: {

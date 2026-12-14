@@ -1,12 +1,58 @@
+
 const postModel = require("../model/post.model");
 const userModel = require("../model/user.model");
 const notificationModel = require("../model/notification.model");
 const { uploadToCloudinary } = require("../middlewares/upload.middlewares");
 
+// Check whether a user can view a post
+function canViewPost(post, loggedUserId) {
+    const owner = post.uploadedBy;
+
+    if (!owner) return false;
+
+    const ownerId = owner._id.toString();
+    const viewerId = loggedUserId?.toString();
+
+    // Owner can always view their own posts
+    if (viewerId && ownerId === viewerId) {
+        return true;
+    }
+
+    // Private post: only owner can view
+    if (post.visibility === "private") {
+        return false;
+    }
+
+    // Public account: public posts are visible to everyone
+    if (!owner.isPrivate) {
+        return true;
+    }
+
+    // Private account: only approved followers can view public posts
+    if (!viewerId) {
+        return false;
+    }
+
+    return Boolean(
+        owner.followers?.some(
+            id => id.toString() === viewerId
+        )
+    );
+}
+
+// CREATE POST
 async function creatPost(req, res) {
     try {
-        const { title, description, mediaType } = req.body;
+        const { title, description, mediaType, visibility } = req.body;
         const userId = req.user.id;
+
+        const postVisibility = visibility || "public";
+
+        if (!["public", "private"].includes(postVisibility)) {
+            return res.status(400).json({
+                message: "Invalid post visibility"
+            });
+        }
 
         let media = "";
 
@@ -16,6 +62,7 @@ async function creatPost(req, res) {
                 req.file.mimetype,
                 req.file.originalname
             );
+
             media = cloudinaryResult.secure_url;
         }
 
@@ -24,6 +71,7 @@ async function creatPost(req, res) {
             description,
             media,
             mediaType: mediaType || "image",
+            visibility: postVisibility,
             uploadedBy: userId
         });
 
@@ -44,13 +92,14 @@ async function creatPost(req, res) {
     }
 }
 
+// GET MY POSTS
 async function getPost(req, res) {
     try {
         const userId = req.user.id;
 
         const posts = await postModel.find({
             uploadedBy: userId
-        });
+        }).sort({ createdAt: -1 });
 
         return res.status(200).json({
             message: "My Posts Fetched Successfully",
@@ -65,6 +114,7 @@ async function getPost(req, res) {
     }
 }
 
+// GET ALL VISIBLE POSTS
 async function getAllPost(req, res) {
     try {
         const loggedUserId = req.user.id;
@@ -77,12 +127,6 @@ async function getAllPost(req, res) {
             });
         }
 
-        const followingIds = loggedUser.following.map(
-            id => id.toString()
-        );
-
-        followingIds.push(loggedUserId.toString());
-
         const posts = await postModel
             .find()
             .populate(
@@ -91,35 +135,9 @@ async function getAllPost(req, res) {
             )
             .sort({ createdAt: -1 });
 
-        const visiblePosts = posts.filter(post => {
-            const owner = post.uploadedBy;
-
-            if (!owner) {
-                return false;
-            }
-
-            const ownerId = owner._id.toString();
-
-            if (ownerId === loggedUserId.toString()) {
-                return true;
-            }
-
-            if (followingIds.includes(ownerId)) {
-                if (!owner.isPrivate) {
-                    return true;
-                }
-
-                const isFollower = owner.followers?.some(
-                    followerId =>
-                        followerId.toString() ===
-                        loggedUserId.toString()
-                );
-
-                return isFollower;
-            }
-
-            return false;
-        });
+        const visiblePosts = posts.filter(post =>
+            canViewPost(post, loggedUserId)
+        );
 
         return res.status(200).json({
             message: "Posts fetched successfully",
@@ -139,12 +157,18 @@ async function getAllPost(req, res) {
     }
 }
 
+// LIKE / UNLIKE POST
 async function likePost(req, res) {
     try {
         const userId = req.user.id;
         const postId = req.params.id;
 
-        const post = await postModel.findById(postId);
+        const post = await postModel
+            .findById(postId)
+            .populate(
+                "uploadedBy",
+                "username profileImage isPrivate followers"
+            );
 
         if (!post) {
             return res.status(404).json({
@@ -152,30 +176,30 @@ async function likePost(req, res) {
             });
         }
 
-        const alreadyLiked = post.likes.includes(userId);
+        if (!canViewPost(post, userId)) {
+            return res.status(403).json({
+                message: "You cannot access this post"
+            });
+        }
+
+        const alreadyLiked = post.likes.some(
+            id => id.toString() === userId.toString()
+        );
 
         if (alreadyLiked) {
             post.likes = post.likes.filter(
-                (id) => id.toString() !== userId
+                id => id.toString() !== userId.toString()
             );
-
-            await post.save();
-
-            return res.status(200).json({
-                message: "Post Unliked",
-                likes: post.likes.length
-            });
-
         } else {
             post.likes.push(userId);
-
-            await post.save();
-
-            return res.status(200).json({
-                message: "Post Liked",
-                likes: post.likes.length
-            });
         }
+
+        await post.save();
+
+        return res.status(200).json({
+            message: alreadyLiked ? "Post Unliked" : "Post Liked",
+            likes: post.likes.length
+        });
 
     } catch (err) {
         console.log(err);
@@ -185,6 +209,7 @@ async function likePost(req, res) {
     }
 }
 
+// DELETE POST
 async function deletPost(req, res) {
     try {
         const postId = req.params.id;
@@ -198,7 +223,7 @@ async function deletPost(req, res) {
             });
         }
 
-        if (post.uploadedBy.toString() !== userId) {
+        if (post.uploadedBy.toString() !== userId.toString()) {
             return res.status(403).json({
                 message: "You can delete only your own post"
             });
@@ -218,13 +243,19 @@ async function deletPost(req, res) {
     }
 }
 
+// ADD COMMENT
 async function addComment(req, res) {
     try {
         const postId = req.params.id;
         const userId = req.user.id;
         const { text } = req.body;
 
-        const post = await postModel.findById(postId);
+        const post = await postModel
+            .findById(postId)
+            .populate(
+                "uploadedBy",
+                "username profileImage isPrivate followers"
+            );
 
         if (!post) {
             return res.status(404).json({
@@ -232,16 +263,28 @@ async function addComment(req, res) {
             });
         }
 
+        if (!canViewPost(post, userId)) {
+            return res.status(403).json({
+                message: "You cannot access this post"
+            });
+        }
+
+        if (!text || !text.trim()) {
+            return res.status(400).json({
+                message: "Comment cannot be empty"
+            });
+        }
+
         post.comments.push({
             user: userId,
-            text: text
+            text: text.trim()
         });
 
         await post.save();
 
-        if (String(post.uploadedBy) !== String(userId)) {
+        if (String(post.uploadedBy._id) !== String(userId)) {
             await notificationModel.create({
-                receiver: post.uploadedBy,
+                receiver: post.uploadedBy._id,
                 sender: userId,
                 type: "comment",
                 message: "commented on your post",
@@ -262,29 +305,48 @@ async function addComment(req, res) {
     }
 }
 
+// UPDATE POST
 async function updatePost(req, res) {
     try {
         const postId = req.params.id;
         const userId = req.user.id;
 
-        const { title, description } = req.body;
+        const { title, description, visibility } = req.body;
 
         const post = await postModel.findById(postId);
 
         if (!post) {
-            return res.status(400).json({
-                message: "post not found"
+            return res.status(404).json({
+                message: "Post not found"
             });
         }
 
-        if (post.uploadedBy.toString() !== userId) {
+        if (post.uploadedBy.toString() !== userId.toString()) {
             return res.status(403).json({
                 message: "You can update only your own post"
             });
         }
 
-        post.title = title || post.title;
-        post.description = description || post.description;
+        if (
+            visibility !== undefined &&
+            !["public", "private"].includes(visibility)
+        ) {
+            return res.status(400).json({
+                message: "Invalid post visibility"
+            });
+        }
+
+        if (title !== undefined) {
+            post.title = title;
+        }
+
+        if (description !== undefined) {
+            post.description = description;
+        }
+
+        if (visibility !== undefined) {
+            post.visibility = visibility;
+        }
 
         if (req.file) {
             const cloudinaryResult = await uploadToCloudinary(
@@ -292,6 +354,7 @@ async function updatePost(req, res) {
                 req.file.mimetype,
                 req.file.originalname
             );
+
             post.media = cloudinaryResult.secure_url;
         }
 
@@ -310,6 +373,7 @@ async function updatePost(req, res) {
     }
 }
 
+// GET SINGLE POST
 async function getSinglePost(req, res) {
     try {
         const postId = req.params.postId;
@@ -317,8 +381,14 @@ async function getSinglePost(req, res) {
 
         const post = await postModel
             .findById(postId)
-            .populate("uploadedBy", "username profileImage isPrivate followers")
-            .populate("comments.user", "username profileImage");
+            .populate(
+                "uploadedBy",
+                "username profileImage isPrivate followers"
+            )
+            .populate(
+                "comments.user",
+                "username profileImage"
+            );
 
         if (!post) {
             return res.status(404).json({
@@ -326,21 +396,9 @@ async function getSinglePost(req, res) {
             });
         }
 
-        const owner = post.uploadedBy;
-
-        const isOwner =
-            loggedUserId &&
-            owner._id.toString() === loggedUserId.toString();
-
-        const isFollower =
-            loggedUserId &&
-            owner.followers?.some(
-                id => id.toString() === loggedUserId.toString()
-            );
-
-        if (owner.isPrivate && !isOwner && !isFollower) {
+        if (!canViewPost(post, loggedUserId)) {
             return res.status(403).json({
-                message: "This account is private"
+                message: "You cannot access this post"
             });
         }
 

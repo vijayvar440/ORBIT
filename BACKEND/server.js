@@ -1,6 +1,5 @@
+
 require("dotenv").config();
-
-
 
 const http = require("http");
 const path = require("path");
@@ -9,72 +8,62 @@ const { Server } = require("socket.io");
 
 const callSocket = require("./src/socket/call.socket");
 
-// App router with configured CORS imported here
+// App and Database
 const app = require("./src/app");
 const conectDB = require("./src/db/db");
 
 conectDB();
 
-// Static uploads directory
+// ================= STATIC UPLOADS =================
+
 app.use(
     "/uploads",
     express.static(path.join(__dirname, "uploads"))
 );
 
-// Notification routes
+// ================= NOTIFICATION ROUTES =================
+
 const notificationRoutes =
     require("./src/router/notification.routes");
 
-app.use(
-    "/api/notification",
-    notificationRoutes
-);
+app.use("/api/notification", notificationRoutes);
 
-// Push notification routes
+// ================= PUSH NOTIFICATION ROUTES =================
+
 const pushRoutes =
     require("./src/router/push.routes");
 
-app.use(
-    "/api/push",
-    pushRoutes
-);
+app.use("/api/push", pushRoutes);
 
-// Health Check Route
+// ================= HEALTH CHECK =================
+
 app.get("/health", (req, res) => {
-
     res.status(200).json({
         status: "OK",
         message: "Server is awake 🚀",
         time: new Date().toISOString()
     });
-
 });
 
-
-
+// ================= HTTP SERVER =================
 
 const server = http.createServer(app);
-
 
 // ================= SOCKET.IO =================
 
 const io = new Server(server, {
-
     cors: {
-
         origin: [
             "https://orbit-one-inky.vercel.app",
             "http://localhost:5173",
             "http://localhost:3000"
         ],
-
         methods: [
             "GET",
             "POST",
             "PUT",
             "DELETE"
         ],
-
         credentials: true
     },
 
@@ -82,55 +71,76 @@ const io = new Server(server, {
         "websocket",
         "polling"
     ]
-
 });
-
 
 // ================= CHAT USERS =================
 
+// One user can have multiple active socket connections.
 const users = {};
 
+// ================= EMIT TO USER =================
 
-// ================= EXISTING CHAT SOCKET =================
+function emitToUser(userId, event, data) {
+    if (!userId) return;
+
+    const userSockets = users[String(userId)];
+
+    if (!userSockets || userSockets.size === 0) {
+        return;
+    }
+
+    userSockets.forEach((socketId) => {
+        io.to(socketId).emit(event, data);
+    });
+}
+
+// ================= SOCKET CONNECTION =================
 
 io.on("connection", (socket) => {
 
-    console.log(
-        "🟢 User Connected:",
-        socket.id
-    );
+    console.log("🟢 User Connected:", socket.id);
 
+    // ================= JOIN USER =================
 
-    // JOIN USER
     socket.on("join", (userId) => {
 
-        if (userId) {
+        if (!userId) return;
 
-            users[userId] = socket.id;
+        userId = String(userId);
 
-            io.emit(
-                "online-users",
-                Object.keys(users)
-            );
-
+        if (!users[userId]) {
+            users[userId] = new Set();
         }
 
+        users[userId].add(socket.id);
+
+        // Store user ID for safe disconnect cleanup
+        socket.data.userId = userId;
+
+        console.log(
+            `👤 User Joined: ${userId} | Socket: ${socket.id}`
+        );
+
+        io.emit(
+            "online-users",
+            Object.keys(users)
+        );
     });
 
+    // ================= DISCONNECT =================
 
-    // DISCONNECT
     socket.on("disconnect", () => {
 
-        for (let id in users) {
+        const userId = socket.data.userId;
 
-            if (users[id] === socket.id) {
+        if (userId && users[userId]) {
 
-                delete users[id];
+            users[userId].delete(socket.id);
 
-                break;
-
+            // Remove user only when all their sockets disconnect
+            if (users[userId].size === 0) {
+                delete users[userId];
             }
-
         }
 
         io.emit(
@@ -138,144 +148,99 @@ io.on("connection", (socket) => {
             Object.keys(users)
         );
 
-        console.log(
-            "🔴 User Disconnected:",
-            socket.id
-        );
-
+        console.log("🔴 User Disconnected:", socket.id);
     });
 
+    // ================= TYPING =================
 
-    // TYPING
-    socket.on(
-        "typing",
-        ({ sender, receiver }) => {
+    socket.on("typing", ({ sender, receiver } = {}) => {
 
-            const receiverSocket =
-                users[receiver];
+        if (!sender || !receiver) return;
 
-            if (receiverSocket) {
+        emitToUser(
+            receiver,
+            "typing",
+            sender
+        );
+    });
 
-                io.to(receiverSocket).emit(
-                    "typing",
-                    sender
-                );
+    // ================= STOP TYPING =================
 
-            }
+    socket.on("stop_typing", ({ sender, receiver } = {}) => {
 
-        }
-    );
+        if (!sender || !receiver) return;
 
+        emitToUser(
+            receiver,
+            "stop_typing",
+            sender
+        );
+    });
 
-    // STOP TYPING
-    socket.on(
-        "stop_typing",
-        ({ sender, receiver }) => {
+    // ================= SEND MESSAGE =================
 
-            const receiverSocket =
-                users[receiver];
+    socket.on("send_message", (data) => {
 
-            if (receiverSocket) {
+        if (!data) return;
 
-                io.to(receiverSocket).emit(
-                    "stop_typing",
-                    sender
-                );
+        const receiverId =
+            data.receiver || data.receiverId;
 
-            }
+        if (!receiverId) return;
 
-        }
-    );
+        emitToUser(
+            receiverId,
+            "receive_message",
+            data
+        );
+    });
 
+    // ================= MESSAGE DELIVERED =================
 
-    // SEND MESSAGE
-    socket.on(
-        "send_message",
-        (data) => {
-
-            const receiverId =
-                data.receiver ||
-                data.receiverId;
-
-            const receiverSocket =
-                users[receiverId];
-
-            if (receiverSocket) {
-
-                io.to(receiverSocket).emit(
-                    "receive_message",
-                    data
-                );
-
-            }
-
-        }
-    );
-
-
-    // MESSAGE DELIVERED
     socket.on(
         "message_delivered",
-        ({ messageId, senderId }) => {
+        ({ messageId, senderId } = {}) => {
 
-            const senderSocket =
-                users[senderId];
+            if (!messageId || !senderId) return;
 
-            if (senderSocket) {
-
-                io.to(senderSocket).emit(
-                    "message_delivered",
-                    {
-                        messageId
-                    }
-                );
-
-            }
-
+            emitToUser(
+                senderId,
+                "message_delivered",
+                {
+                    messageId
+                }
+            );
         }
     );
 
+    // ================= MESSAGE SEEN =================
 
-    // MESSAGE SEEN
     socket.on(
         "message_seen",
-        ({ messageId, senderId }) => {
+        ({ messageId, senderId } = {}) => {
 
-            const senderSocket =
-                users[senderId];
+            if (!messageId || !senderId) return;
 
-            if (senderSocket) {
-
-                io.to(senderSocket).emit(
-                    "message_seen",
-                    {
-                        messageId
-                    }
-                );
-
-            }
-
+            emitToUser(
+                senderId,
+                "message_seen",
+                {
+                    messageId
+                }
+            );
         }
     );
 
 });
 
+// ================= AUDIO / VIDEO CALLING =================
 
-
-
-//  Video / Audio calling
 callSocket(io);
 
+// ================= START SERVER =================
 
-
-
-const PORT =
-    process.env.PORT || 10000;
+const PORT = process.env.PORT || 10000;
 
 server.listen(PORT, () => {
-
-    console.log(
-        `🚀 Server is running on port ${PORT}`
-    );
-
+    console.log(`🚀 Server is running on port ${PORT}`);
 });
