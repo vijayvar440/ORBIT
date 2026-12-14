@@ -24,3 +24,42 @@ body.dark {
     --border: #263247;
     --primary: #3b82f6;
 }
+
+
+/* GLOBAL MOBILE SCROLL FIX */
+
+html {
+    min-height: 100%;
+    height: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+body {
+    min-height: 100%;
+    height: auto !important;
+    overflow-x: hidden;
+    overflow-y: auto !important;
+    position: relative;
+}
+
+#root {
+    min-height: 100dvh;
+    height: auto !important;
+    overflow: visible !important;
+}
+
+@media (max-width: 768px) {
+    #root {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .create-post-container {
+        flex: 1 0 auto;
+        height: auto !important;
+        min-height: auto !important;
+        overflow: visible !important;
+        padding-bottom: 150px !important;
+    }
+}
