@@ -9,34 +9,17 @@ const massageRouter = require("./router/message.routes");
 
 const app = express();
 
-// Allowed frontend origins
+// ================= CORS CONFIGURATION =================
+
 const allowedOrigins = [
     "http://localhost:5173",
     "http://localhost:3000",
     "https://orbit-one-inky.vercel.app"
 ];
 
-// CORS configuration
 const corsOptions = {
-    origin: (origin, callback) => {
-        console.log("CORS Request Origin:", origin);
-
-        // Allow requests without an Origin header
-        if (!origin) {
-            return callback(null, true);
-        }
-
-        // Allow trusted frontend origins
-        if (allowedOrigins.includes(origin)) {
-            return callback(null, true);
-        }
-
-        console.error("Blocked CORS Origin:", origin);
-        return callback(null, false);
-    },
-
+    origin: allowedOrigins,
     credentials: true,
-
     methods: [
         "GET",
         "POST",
@@ -45,20 +28,26 @@ const corsOptions = {
         "DELETE",
         "OPTIONS"
     ],
-
     allowedHeaders: [
         "Content-Type",
         "Authorization",
         "X-Requested-With"
-    ]
+    ],
+    optionsSuccessStatus: 204
 };
 
-// Middleware
+// ================= MIDDLEWARE =================
+
 app.use(cors(corsOptions));
+
+// Explicitly handle preflight requests
+app.options(/.*/, cors(corsOptions));
+
 app.use(express.json());
 app.use(cookieParser());
 
-// API Routes
+// ================= API ROUTES =================
+
 app.use("/api/auth", authRouter);
 app.use("/api/post", postRouter);
 app.use("/api/message", massageRouter);
