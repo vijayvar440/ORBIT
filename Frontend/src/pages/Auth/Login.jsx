@@ -1,79 +1,100 @@
-import { useState, useEffect } from "react";
-import axios from "axios";
+
+import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import axios from "axios";
 import "./Login.css";
+
+const BASE_URL =
+    import.meta.env.VITE_API_URL ||
+    "https://orbit-backend-94nx.onrender.com";
 
 function Login() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
-    const navigate = useNavigate();
+    const [loading, setLoading] = useState(false);
 
-    useEffect(() => {
-        const token = localStorage.getItem("token");
-        if (token) {
-            navigate("/");
-        }
-    }, [navigate]);
+    const navigate = useNavigate();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+
         setError("");
+        setLoading(true);
 
         try {
-            
-            const BASE_URL = import.meta.env.VITE_API_URL || "https://orbit-backend-94nx.onrender.com";
-
             const response = await axios.post(
                 `${BASE_URL}/api/auth/loginuser`,
                 {
-                    email,
+                    email: email.trim().toLowerCase(),
                     password
                 },
                 {
-                    withCredentials: true
+                    withCredentials: true,
+                    headers: {
+                        "Content-Type": "application/json"
+                    }
                 }
             );
 
             console.log("Login Response:", response.data);
 
-            // Save token and userId safely
+            const user = response.data.user;
+
+            // Save user ID
+            if (user?.id || user?._id) {
+                localStorage.setItem(
+                    "userId",
+                    user.id || user._id
+                );
+            }
+
+            // Keep token for existing application code
             if (response.data.token) {
-                localStorage.setItem("token", response.data.token);
+                localStorage.setItem(
+                    "token",
+                    response.data.token
+                );
             }
-            if (response.data.user?.id || response.data.user?._id) {
-                localStorage.setItem("userId", response.data.user.id || response.data.user._id);
-            }
 
-            console.log("Saved UserId:", localStorage.getItem("userId"));
+            console.log("Login Successful");
 
-            // Redirect to Home
-            navigate("/");
+            navigate("/", { replace: true });
 
-        } catch (error) {
-            console.log("Login Error:", error.response?.data || error.message);
+        } catch (err) {
+            console.error(
+                "Login Error:",
+                err.response?.data || err.message
+            );
 
             setError(
-                error.response?.data?.message || "Something went wrong"
+                err.response?.data?.message ||
+                "Unable to connect to server. Please try again."
             );
+
+        } finally {
+            setLoading(false);
         }
     };
 
     return (
         <div className="login-container">
             <div className="login-card">
+
                 <h1>Welcome Back</h1>
 
-                  <p className="login-subtitle">
-                      Login to continue to ORBIT
-                  </p>
+                <p className="login-subtitle">
+                    Login to continue to ORBIT
+                </p>
 
                 <form onSubmit={handleSubmit}>
+
                     <input
                         type="email"
                         placeholder="Enter Email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
+                        autoComplete="email"
                         required
                     />
 
@@ -82,6 +103,7 @@ function Login() {
                         placeholder="Enter Password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
+                        autoComplete="current-password"
                         required
                     />
 
@@ -91,15 +113,23 @@ function Login() {
                         </p>
                     )}
 
-                    <button className="login-btn" type="submit">
-                        Login
+                    <button
+                        className="login-btn"
+                        type="submit"
+                        disabled={loading}
+                    >
+                        {loading ? "Logging in..." : "Login"}
                     </button>
+
                 </form>
 
                 <div className="register-link">
                     Don't have an account?{" "}
-                    <Link to="/register">Register</Link>
+                    <Link to="/register">
+                        Register
+                    </Link>
                 </div>
+
             </div>
         </div>
     );
